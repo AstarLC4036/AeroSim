@@ -31,21 +31,19 @@ namespace AeroSim.AircraftModules
     /// Thrust = (military thrust(rpm) + afterburner thrust(abLevel)) * σ^densityExponent * thrustVsMach(mach)
     /// σ = ρ/ρ0, so thrust really does decay at altitude (the old constant thrust would send a J-10C to 34 km / M5).
     /// </summary>
-    /// <summary>Twin-spool engine run state / start sequence.</summary>
+    /// <summary>Engine run state. Crank -> Light -> Running is the start sequence; a fuel cut always wins.</summary>
     public enum EngineStartState
     {
-        /// <summary>Shut down, no fuel, spools stationary.</summary>
+        /// <summary>Stopped: no fuel, spools stationary.</summary>
         Off = 0,
         /// <summary>Starter motor winds the HP spool up (N1 only windmills).</summary>
         Crank = 1,
         /// <summary>Fuel on, ignition: temperature spikes while N2 keeps rising.</summary>
         Light = 2,
-        /// <summary>Both spools at idle.</summary>
-        Idle = 3,
-        /// <summary>Normal operation, throttle lever drives the engine.</summary>
-        Run = 4,
+        /// <summary>Lit and producing thrust across the whole range, idle through afterburner.</summary>
+        Running = 3,
         /// <summary>Fuel cut: T4 falls first, then N2, then N1.</summary>
-        Shutdown = 5
+        Shutdown = 4
     }
 
     public class EngineModule : AircraftModule
@@ -72,12 +70,23 @@ namespace AeroSim.AircraftModules
         [Range(0.1f, 1f), Tooltip("N2 response speed")] public float n2Response = 0.6f; // <1 → at low thrust N2 rises faster than N1 (the core spools up first)
         [Tooltip("Idle thrust as a fraction of military thrust (about 5% on the real aircraft)")]
         [Range(0f, 0.2f)] public float idleThrustFraction = 0.05f;
-        [Tooltip("Acceleration time constant (s): idle -> max. Big turbofans are slow, which is what makes the throttle feel like it has weight")]
-        public float spoolUpTau = 5f;
-        [Tooltip("Deceleration time constant (s)")]
-        public float spoolDownTau = 6f;
-        [Tooltip("Start-up (cutoff -> idle) time constant (s)")]
-        public float startTau = 10f;
+        // Fan spool is a torque balance: the core drives it, the compressor load grows with the square of
+        // the fan speed. Inertia makes a spool-up take seconds, the rpm^2 load makes the top of the range
+        // slow, and friction decides how fast it winds down.
+        [Tooltip("Fan inertia: bigger is slower to accelerate and to stop")]
+        public float fanInertia = 18f;
+        [Tooltip("Compressor load coefficient, applied to rpm^2")]
+        public float compressorLoad = 3.2f;
+        [Tooltip("Bearing friction coefficient, applied to rpm")]
+        public float bearingFriction = 0.12f;
+        [Tooltip("Fan rpm held by the airflow alone while the engine is off (windmilling)")]
+        [Range(0f, 0.4f)] public float windmillRpm = 0.18f;
+        [Tooltip("True airspeed (m/s) at which the windmill reaches its full value")]
+        public float windmillSpeedRef = 260f;
+        [Tooltip("Minimum true airspeed (m/s) to relight without the starter")]
+        public float airstartSpeed = 150f;
+        [Tooltip("Maximum altitude (m) to relight")]
+        public float airstartAltitude = 12000f;
         [Tooltip("Afterburner light-up/shut-down time constant (s)")]
         public float abSpoolTau = 1.5f;
         [Tooltip("Spool rate limit (/s); 0 = unlimited")]
@@ -139,7 +148,7 @@ namespace AeroSim.AircraftModules
         [SerializeField] private float throttleLever;
         [SerializeField] private float rpm1;
         [SerializeField] private float rpm2;
-        [SerializeField] private EngineStartState startState;
+        [SerializeField] private EngineStartState state;
         [SerializeField] private float t4;
         /// <summary>Transient temperature overshoot (light-off / AB light-up), decays into the steady target.</summary>
         [SerializeField] private float t4Boost;
@@ -184,8 +193,8 @@ namespace AeroSim.AircraftModules
         public float N2Percent => rpm2 * 100f;
         /// <summary>Turbine-exit temperature the gauge shows (deg C) — not the physical combustor-exit value.</summary>
         public float T4 => t4;
-        /// <summary>Current engine state (start sequence).</summary>
-        public EngineStartState StartState => startState;
+        /// <summary>Current engine run state.</summary>
+        public EngineStartState State => state;
 
         public ThrottleDetent Detent
         {
@@ -236,10 +245,10 @@ namespace AeroSim.AircraftModules
             // so the 141942.9 previously stored in the prefab no longer makes the engine "hit full thrust the moment Play starts".
             throttleLever = Mathf.Clamp01(initialLever);
 
-            // Spawn state. With Off the engine has to be started from the lever (crank -> light -> idle);
-            // test aircraft and air starts can set Run to spawn already at idle.
-            startState = initialStartState;
-            if (startState == EngineStartState.Run || startState == EngineStartState.Idle)
+            // Spawn state. Off means the engine has to be started from the lever; test aircraft and air
+            // starts can set Running to spawn already lit at idle.
+            state = initialStartState;
+            if (state == EngineStartState.Running)
             {
                 rpm1 = idleRpm;
                 rpm2 = idleRpm2;
@@ -286,10 +295,11 @@ namespace AeroSim.AircraftModules
 
         public void StartEngine()
         {
-            bool leverOff = throttleLever <= cutoffLever;
-            if (startState == EngineStartState.Off && !leverOff && isEngineToggled)
+            if (state == EngineStartState.Off && !LeverCutoff && isEngineToggled)
             {
-                startState = EngineStartState.Crank;
+                // Above the airstart speed the airflow lights the engine by itself; the starter is only
+                // needed on the ground.
+                state = CanAirstart ? EngineStartState.Light : EngineStartState.Crank;
             }
         }
 
@@ -308,85 +318,96 @@ namespace AeroSim.AircraftModules
 
         // ---------------------------------------------------------------- Spool / afterburner
 
+        /// <summary>True airspeed, 0 when there is no rigidbody yet.</summary>
+        float AirSpeed => (parentAircraft != null && parentAircraft.Rb != null)
+            ? parentAircraft.Rb.velocity.magnitude : 0f;
+
+        /// <summary>Fan rpm the airflow alone maintains, from true airspeed.</summary>
+        float WindmillRpm => windmillRpm * Mathf.Clamp01(AirSpeed / Mathf.Max(windmillSpeedRef, 1f));
+
+        /// <summary>Enough airspeed, low enough, to relight without the starter.</summary>
+        bool CanAirstart => AirSpeed >= airstartSpeed && TrueAltitude <= airstartAltitude;
+
+        /// <summary>Lit and producing thrust.</summary>
+        bool IsRunning => state == EngineStartState.Running;
+
+        /// <summary>No fuel: either winding down or stopped.</summary>
+        bool IsCutoff => state == EngineStartState.Off || state == EngineStartState.Shutdown;
+
+        /// <summary>Lever at or below the cutoff detent.</summary>
+        bool LeverCutoff => throttleLever <= cutoffLever;
+
+        /// <summary>
+        /// N1 the current phase asks for. Continuous across the sequence, so N2 (a mapping of it) never steps.
+        /// </summary>
+        float RpmTarget
+        {
+            get
+            {
+                switch (state)
+                {
+                    case EngineStartState.Off:
+                    case EngineStartState.Shutdown:
+                        return WindmillRpm;                               // Ram air keeps the fan turning
+                    case EngineStartState.Crank:
+                        return Mathf.Max(idleRpm * CrankN1Fraction, WindmillRpm);
+                    case EngineStartState.Light:
+                        // Ramp from the cranking value to idle as N2 comes up, which keeps the target
+                        // continuous at Crank -> Light (a hard switch would step N2's target).
+                        return Mathf.Lerp(idleRpm * CrankN1Fraction, idleRpm,
+                                          Mathf.InverseLerp(starterN2 * 0.98f, idleRpm2 * 0.97f, rpm2));
+                    default:
+                        return Mathf.Lerp(idleRpm, 1f, Mathf.InverseLerp(idleLever, maxLever, throttleLever));
+                }
+            }
+        }
+
         void UpdateSpool(float dt)
         {
-            bool leverOff = throttleLever <= cutoffLever;
+            bool leverOff = LeverCutoff && !isEngineToggled;
 
-            // ---- Start sequence state machine ----
-            EngineStartState previous = startState;
-            switch (startState)
+            EngineStartState previous = state;
+            switch (state)
             {
-                case EngineStartState.Off:
-                    //if (!leverOff && isEngineToggled) startState = EngineStartState.Crank; // See 'StartEngine()'
-                    break;
                 case EngineStartState.Crank:
-                    if (leverOff) startState = EngineStartState.Shutdown;
-                    else if (rpm2 >= starterN2 * 0.98f) startState = EngineStartState.Light;
+                    if (leverOff) state = EngineStartState.Shutdown;
+                    else if (rpm2 >= starterN2 * 0.98f) state = EngineStartState.Light;
                     break;
                 case EngineStartState.Light:
-                    if (leverOff) startState = EngineStartState.Shutdown;
-                    else if (rpm2 >= idleRpm2 * 0.97f) startState = EngineStartState.Idle;
+                    if (leverOff) state = EngineStartState.Shutdown;
+                    else if (rpm2 >= idleRpm2 * 0.97f) state = EngineStartState.Running;
                     break;
-                case EngineStartState.Idle:
-                    if (leverOff) startState = EngineStartState.Shutdown;
-                    else if (throttleLever > Mathf.Lerp(idleLever, maxLever, 0.5f)) startState = EngineStartState.Run;
-                    break;
-                case EngineStartState.Run:
-                    if (leverOff) startState = EngineStartState.Shutdown;
+                case EngineStartState.Running:
+                    if (leverOff) state = EngineStartState.Shutdown;
                     break;
                 case EngineStartState.Shutdown:
-                    if (rpm1 <= 0.02f && rpm2 <= 0.02f) startState = EngineStartState.Off;
+                    // Fuel back on and enough airspeed: the airflow relights it, no starter involved.
+                    if (!leverOff && CanAirstart) state = EngineStartState.Light;
+                    else if (rpm1 <= 0.02f && rpm2 <= 0.02f) state = EngineStartState.Off;
                     break;
             }
-            if (previous == EngineStartState.Crank && startState == EngineStartState.Light)
+            if (previous != EngineStartState.Light && state == EngineStartState.Light)
                 t4Boost += startT4Peak;   // Light-off runs fuel rich: the temperature spikes, then settles
 
-            // ---- N1 command: continuous across the whole sequence, so N2 (which is just its mapping) never steps ----
-            float targetRpm;
-            switch (startState)
-            {
-                case EngineStartState.Off:
-                case EngineStartState.Shutdown:
-                    targetRpm = 0f;
-                    break;
-                case EngineStartState.Crank:
-                    targetRpm = idleRpm * CrankN1Fraction;   // Windmilling only
-                    break;
-                case EngineStartState.Light:
-                    // Ramp from the cranking value up to idle as N2 comes up. This is what keeps the target
-                    // continuous across the Crank -> Light transition (a hard switch would step N2's target).
-                    targetRpm = Mathf.Lerp(idleRpm * CrankN1Fraction, idleRpm,
-                                           Mathf.InverseLerp(starterN2 * 0.98f, idleRpm2 * 0.97f, rpm2));
-                    break;
-                default:
-                    // Idle and Run share the same formula, so there is no step when the lever crosses into Run.
-                    targetRpm = Mathf.Lerp(idleRpm, 1f, Mathf.InverseLerp(idleLever, maxLever, throttleLever));
-                    break;
-            }
+            float targetRpm = RpmTarget;
 
-            // ---- N1: first-order lag (exponential form, never overshoots for any dt) ----
-            float tau1 = targetRpm >= rpm1
-                ? (rpm1 < idleRpm ? startTau : spoolUpTau)   // Start-up is slower than acceleration
-                : spoolDownTau;
-            float nextRpm = targetRpm + (rpm1 - targetRpm) * Mathf.Exp(-dt / Mathf.Max(tau1, 0.01f));
+            // N1 torque balance in normalised rpm. Fuel is chosen so the equilibrium lands exactly on the
+            // commanded rpm: the lever still means "target rpm", the transient is physical.
+            float fuel = compressorLoad * targetRpm * targetRpm + bearingFriction * targetRpm;
+            float torque = fuel - compressorLoad * rpm1 * rpm1 - bearingFriction * rpm1;
+            float nextRpm = rpm1 + torque / Mathf.Max(fanInertia, 0.01f) * dt;
             if (rpmRateLimit > 0f)
                 nextRpm = Mathf.MoveTowards(rpm1, nextRpm, rpmRateLimit * dt);
             rpm1 = Mathf.Clamp01(nextRpm);
 
-            // ---- N2: always the mapping of the *commanded* N1, with a faster lag, so N2 leads N1 during
-            //      transients and its target is continuous everywhere (no steps at state transitions) ----
-            float n2Target = (startState == EngineStartState.Off || startState == EngineStartState.Shutdown)
-                ? 0f
-                : N2FromN1(targetRpm);
-
+            // N2 follows the commanded N1 with a faster lag, so it leads N1 during transients.
+            float n2Target = IsCutoff ? 0f : N2FromN1(targetRpm);
             float tau2 = n2Target >= rpm2
-                ? (startState == EngineStartState.Crank ? crankTau : n2SpoolUpTau)
+                ? (state == EngineStartState.Crank ? crankTau : n2SpoolUpTau)
                 : n2SpoolDownTau;
-            // Same exponential form as N1: target + (current - target) * exp(-dt / tau).
-            // (current + (target - current) * exp(...) would snap straight to the target when dt is small.)
             rpm2 = Mathf.Clamp01(n2Target + (rpm2 - n2Target) * Mathf.Exp(-dt / Mathf.Max(tau2, 0.01f)));
 
-            // ---- Afterburner: detent crossing + hysteresis, so the lever does not flicker around the detent ----
+            // Afterburner: detent crossing with hysteresis so the lever does not flicker at the detent.
             if (!abEngaged && throttleLever >= abEnterLever) abEngaged = true;
             else if (abEngaged && throttleLever <= abExitLever) abEngaged = false;
 
@@ -395,7 +416,7 @@ namespace AeroSim.AircraftModules
                 : 0f;
             abLevel = Mathf.Clamp01(targetAb + (abLevel - targetAb) * Mathf.Exp(-dt / Mathf.Max(abSpoolTau, 0.01f)));
 
-            // No light-up until the spool speed is up (the real afterburner interlock)
+            // No light-up until the spool speed is up (the real afterburner interlock).
             if (rpm1 < idleRpm * 0.95f)
                 abLevel = 0f;
         }
@@ -434,7 +455,7 @@ namespace AeroSim.AircraftModules
             float ambient = AtmosphereEnv.Temperature(TrueAltitude);   // deg C
 
             float target;
-            if (startState == EngineStartState.Off || startState == EngineStartState.Shutdown)
+            if (IsCutoff)
                 target = ambient;                                       // Soaked / cooling down
             else if (rpm2 < idleRpm2)
                 target = Mathf.Lerp(ambient, idleT4, Mathf.InverseLerp(starterN2 * 0.85f, idleRpm2, rpm2));

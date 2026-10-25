@@ -89,6 +89,7 @@ namespace AeroSim.AircraftModules
 
         protected bool isLocked = false;
         public bool IsLocked => isLocked;
+        public bool IsEnabled => port != null && port.Powered;
 
         public Action<Aircraft> onLock = (aircraft) => { };
         //protected List<Aircraft> lockedAircrafts = new List<Aircraft>();

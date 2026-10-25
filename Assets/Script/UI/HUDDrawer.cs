@@ -71,6 +71,9 @@ namespace AeroSim.UI
         public Material hudMaterial;
         public int hudLayer;
 
+        // temporary resloution
+        public RadarLockIndicator lockIndicator;
+
         [Header("MSA Radar")]
         public RectTransform msaEadarHorizon;
         public RectTransform msaRadarVertical;
@@ -353,7 +356,7 @@ namespace AeroSim.UI
 
         void UpdateHUDMesh(float dt)
         {
-            if (radar.radarMode == RadarMode.SRC || radar.radarMode == RadarMode.TWS)
+            if (radar.IsEnabled && (radar.radarMode == RadarMode.SRC || radar.radarMode == RadarMode.TWS))
             {
                 radarRangeMesh.Direction = radar.transform.forward;
                 if (!radarRangeMesh.isDisplaying)
@@ -456,6 +459,9 @@ namespace AeroSim.UI
 
         void DrawHUDMesh(ScriptableRenderContext context, Camera camera)
         {
+            if (CameraController.Instance.currentView.view != CameraController.CameraView.ViewType.External)
+                return;
+
             Camera cam = Camera.main;
             Vector3 position = cam.transform.position;
             Quaternion rotation = cam.transform.rotation;
@@ -491,12 +497,14 @@ namespace AeroSim.UI
             if (AircraftUI.isTargetingViewEnabled)
                 return;
 
+            Vector3 playerVelo = Aircraft.main.Velocity;
+
             // Basic screen cursor
             if (CameraController.CurrentView.view != CameraController.CameraView.ViewType.Cockpit)
             {
-                if (Aircraft.main.Velocity.magnitude > 0.1)
+                if (playerVelo.magnitude > 0.1)
                 {
-                    Vector3 vecOnScreen = Aircraft.main.Velocity.magnitude > 0.1 ? Camera.main.WorldToScreenPoint(Camera.main.transform.position + Aircraft.main.Velocity.normalized) : Camera.main.WorldToScreenPoint(Camera.main.transform.position + Aircraft.main.transform.right);
+                    Vector3 vecOnScreen = playerVelo.magnitude > 0.1 ? Camera.main.WorldToScreenPoint(Camera.main.transform.position + playerVelo.normalized) : Camera.main.WorldToScreenPoint(Camera.main.transform.position + Aircraft.main.transform.right);
                     bool isFront = vecOnScreen.z >= 0;
                     if (frontDisplay != isFront)
                     {
@@ -522,6 +530,9 @@ namespace AeroSim.UI
             // Radar HUD
             if (aesaRadar != null)
             {
+                if (aesaRadar.lockedAircraft == null && lockIndicator.gameObject.activeSelf)
+                    lockIndicator.gameObject.SetActive(false);
+
                 foreach (Aircraft aircraft in aesaRadar.ScannedAircrafts)
                 {
                     Vector3 targetPosOnScreen = Camera.main.WorldToScreenPoint(aircraft.transform.position + Vector3.down * 3);
@@ -538,6 +549,26 @@ namespace AeroSim.UI
                             //Vector3 targetVeloOnScreen = Camera.main.WorldToScreenPoint(aircraft.transform.position + Vector3.down * 3 + aircraft.Velocity.normalized);
                             Vector3 targetVelo = radar.transform.InverseTransformDirection(aircraft.Velocity);
                             Vector3 targetVeloNorm = new Vector3(targetVelo.x, 0, targetVelo.z).normalized;
+
+                            float relativeSpeed = Vector3.Dot(playerVelo, aircraft.Velocity) / playerVelo.magnitude - playerVelo.magnitude;
+                            float velocityVectorAngle = Mathf.Atan2(targetVeloNorm.x, targetVeloNorm.z) * Mathf.Rad2Deg;
+
+                            if(lockIndicator != null)
+                            {
+                                if (!lockIndicator.gameObject.activeSelf)
+                                    lockIndicator.gameObject.SetActive(true);
+
+                                lockIndicator.UpdateState(
+                                    aircraft.transform.position,
+                                    (int)((aircraft.transform.position.y - radar.transform.position.y) / 100) / 10f,
+                                    (int)(relativeSpeed * 10) / 10f,
+                                    (int)(Vector3.Distance(Aircraft.main.transform.position, aircraft.transform.position) / 100) / 10f,
+                                    velocityVectorAngle
+                                    );
+                            }
+
+                            // old OpenGL method
+                            /*
                             Vector3 targetPosScrPercent = new Vector3(targetPosOnScreen.x / Screen.width, targetPosOnScreen.y / Screen.height, targetPosOnScreen.z);
                             float rectX = lockRectSize / Screen.width;
                             float rectY = lockRectSize / Screen.height;
@@ -587,6 +618,7 @@ namespace AeroSim.UI
                             GL.End();
 
                             GL.PopMatrix();
+                            */
                         }
                     }
                 }

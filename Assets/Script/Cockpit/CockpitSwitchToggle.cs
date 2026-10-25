@@ -1,4 +1,5 @@
-﻿using AeroSim.Audio;
+﻿using AeroSim.AeroPhysics;
+using AeroSim.Audio;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,6 +9,9 @@ namespace AeroSim.Cockpit
 {
     public class CockpitSwitchToggle : CockpitInteractable
     {
+        [Header("Init")]
+        public Aircraft.StartState toggleState = Aircraft.StartState.ReadyForFlight;
+        private bool isInited = false;
         [Header("Interaction")]
         public CockpitDataManager.InteractionEvent eventType;
         [Header("Visual")]
@@ -30,12 +34,27 @@ namespace AeroSim.Cockpit
 
         public override void FixedUpdate()
         {
-            if (interacting)
+            if (!isInited)
+                InitStartState();
+
+            if (interacting && isInited)
             {
                 CockpitActionContext ctx = new CockpitActionContext(eventType, toggled ? 1 : 0);
                 CockpitDataManager.onInteracion(ctx);
                 interacting = false;
             }
+        }
+
+        void InitStartState()
+        {
+            if (CockpitDataManager.Instance.playerAircraft == null)
+                return;
+
+            // there's a bug
+            toggled = CockpitDataManager.Instance.playerAircraft.startState == toggleState;
+            UpdateVisual();
+            interacting = true; // also broadcast button state
+            isInited = true;
         }
 
         public override void OnEnterInteraction()
@@ -44,6 +63,14 @@ namespace AeroSim.Cockpit
 
             toggled = !toggled;
 
+            UpdateVisual();
+
+            if (playSoundEffect)
+                AudioManager.CockpitSwitchClick(transform.position);
+        }
+
+        void UpdateVisual()
+        {
             if (!toggled)
                 visualSwitch.localEulerAngles = switchOffset;
             else
@@ -55,9 +82,6 @@ namespace AeroSim.Cockpit
                 ) * rotateAngle;
                 visualSwitch.localEulerAngles -= dir;
             }
-
-            if (playSoundEffect)
-                AudioManager.CockpitSwitchClick(transform.position);
         }
 
         public override void OnQuitInteraction()

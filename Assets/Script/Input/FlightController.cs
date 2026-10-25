@@ -264,6 +264,14 @@ namespace AeroSim.InputSystem
         public float altMaxAoaDeg = 26f;
         public float altMaxG = 9f;
 
+        [Header("Aim Ring Alternative - pitch gain scaling")]
+        [Tooltip("Scale the pitch rate loop gain with its own error: quiet at trim, full authority in a hard pull.")]
+        public bool pitchErrorGainScaling = true;
+        [Tooltip("Pitch rate loop gain at zero error, as a fraction of the tuned kp.")]
+        [Range(0.05f, 1f)] public float pitchGainAtTrim = 0.35f;
+        [Tooltip("Pitch rate error (deg/s) at which the loop reaches half of its gain range.")]
+        public float pitchRateGainKneeDeg = 5f;
+
         private Vector3 previousAngularVelocity;
         private Vector3 smoothedTargetDir;
         private Vector3[] altPreviousValues;
@@ -367,7 +375,21 @@ namespace AeroSim.InputSystem
                 desiredPitchRate = Mathf.Max(desiredPitchRate, 0f);
             }
 
-            float pitchCmd = pitchRatePID.Update(dt, Deadband(desiredPitchRate - pitchRate));
+            float pitchRateError = Deadband(desiredPitchRate - pitchRate);
+
+            // Pitch rate gain scales with its own error: at trim the error is a few degrees per second, so
+            // the gain drops and the buzz stops; in a hard pull the error is large and the loop gets full
+            // authority. The knee is in degrees per second, so the curve is smooth and never jumps.
+            if (pitchErrorGainScaling)
+            {
+                float e = Mathf.Abs(pitchRateError);
+                float knee = Mathf.Max(pitchRateGainKneeDeg * Mathf.Deg2Rad, 1e-4f);
+                float gain = Mathf.Lerp(pitchGainAtTrim, 1f, e / (e + knee));
+
+                pitchRatePID.factors = new Vector3(factors.x * gain, gain, 1f);
+            }
+
+            float pitchCmd = pitchRatePID.Update(dt, pitchRateError);
 
             // Roll
             float targetRoll = Mathf.Lerp(localTargetDir.x,

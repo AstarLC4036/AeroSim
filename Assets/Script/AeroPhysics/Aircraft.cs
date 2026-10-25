@@ -11,8 +11,15 @@ namespace AeroSim.AeroPhysics
 {
     public class Aircraft : MonoBehaviour
     {
+        public enum StartState
+        {
+            ColdAndDark,
+            ReadyForFlight
+        }
+
         public static Aircraft main;
 
+        [Header("Aero Physics")]
         public AeroSurface[] surfaces;
 
         [Header("Config")]
@@ -20,13 +27,14 @@ namespace AeroSim.AeroPhysics
         public string simpifiedName = "CFT";
         public Vector3 centerOfMass;
         public bool isControlling = false;
+        public StartState startState = StartState.ColdAndDark;
 
         public float liftMultiply = 1;
         public float dragMultiply = 1;
         public float torqueMultiply = 1;
 
         [Header("Flight Control Limits")]
-        public float referenceSpeed = 165;
+        //public float referenceSpeed = 165;
         public float designedQ = 15000;
         public Vector2 factorLimits;
 
@@ -95,21 +103,8 @@ namespace AeroSim.AeroPhysics
 
             rb = GetComponent<Rigidbody>();
 
-            //Init modules
-            // TODO: Use list to init modules
-            cockpitInteracion?.Init(this);
-            electrical?.Init(this);
-            radar?.Init(this);
-            datalink?.Init(this);
-            targetingPod?.Init(this);
-            rwr?.Init(this);
-            maw?.Init(this);
-            mslManager?.Init(this);
-            engine?.Init(this);
-            flightController?.Init(this);
-            mfdDisplay?.Init(this);
-            countermeasure?.Init(this);
-            hud?.Init(this);
+            SetInitState();
+            InitModules();
 
             if (this == main)
                 MainAircraftInit();
@@ -132,11 +127,44 @@ namespace AeroSim.AeroPhysics
             UpdateInput(Time.fixedDeltaTime);
         }
 
+        void InitModules()
+        {
+            // TODO: Use list to init modules
+            cockpitInteracion?.Init(this);
+            electrical?.Init(this);
+            radar?.Init(this);
+            datalink?.Init(this);
+            targetingPod?.Init(this);
+            rwr?.Init(this);
+            maw?.Init(this);
+            mslManager?.Init(this);
+            engine?.Init(this);
+            flightController?.Init(this);
+            mfdDisplay?.Init(this);
+            countermeasure?.Init(this);
+            hud?.Init(this);
+        }
+
         void MainAircraftInit()
         {
             HUDDrawer.Instance.SetRadar(radar);
             RadarHUDDrawer.SetAircraft(this);
             ThreatDrawer.GlobalInit(this);
+        }
+
+        void SetInitState()
+        {
+            switch(startState)
+            {
+                case StartState.ColdAndDark:
+                    engine.initialStartState = EngineStartState.Off;
+                    engine.isEngineToggled = false;
+                    break;
+                case StartState.ReadyForFlight:
+                    engine.initialStartState = EngineStartState.Running;
+                    engine.isEngineToggled = true;
+                    break;
+            }
         }
 
         void CalcucateState()

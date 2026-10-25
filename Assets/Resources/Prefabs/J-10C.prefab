@@ -1225,11 +1225,11 @@ MonoBehaviour:
   simpifiedName: J10
   centerOfMass: {x: 0, y: 0.2, z: 0.5}
   isControlling: 1
+  startState: 1
   liftMultiply: 1
   dragMultiply: 1
   torqueMultiply: 1
-  referenceSpeed: 165
-  designedQ: 26000
+  designedQ: 48000
   factorLimits: {x: 0.05, y: 1}
   velocity: {x: 0, y: 0, z: 0}
   targetDir: {x: 0, y: 0, z: 1}
@@ -1301,7 +1301,7 @@ MonoBehaviour:
     ki: -1.5
     kd: -0.5
     factors: {x: 1, y: 1, z: 1}
-    iMin: 0
+    iMin: -0.01
     iMax: 0.01
   yawPID:
     kp: 4
@@ -1319,8 +1319,8 @@ MonoBehaviour:
     iMax: 0.1
   pitchRatePID:
     kp: 3
-    ki: 4
-    kd: 0
+    ki: 1
+    kd: 0.001
     factors: {x: 1, y: 1, z: 1}
     iMin: -0.1
     iMax: 0.1
@@ -1341,7 +1341,7 @@ MonoBehaviour:
   damper: {x: 0.5, y: 0.5, z: 0.5}
   avgSize: 4
   altPredictionSteps: 6
-  altPredictionStepTime: 0.02
+  altPredictionStepTime: 0.01
   altUseAngularAcceleration: 1
   altYawLateralError: 1
   altRateDeadband: 0.5
@@ -1350,6 +1350,9 @@ MonoBehaviour:
   altProtectLimits: 0
   altMaxAoaDeg: 26
   altMaxG: 15
+  pitchErrorGainScaling: 1
+  pitchGainAtTrim: 0.35
+  pitchRateGainKneeDeg: 8
 --- !u!114 &8961641150374775139
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3148,9 +3151,13 @@ MonoBehaviour:
   idleRpm2: 0.72
   n2Response: 0.6
   idleThrustFraction: 0.05
-  spoolUpTau: 5
-  spoolDownTau: 6
-  startTau: 10
+  fanInertia: 18
+  compressorLoad: 3.2
+  bearingFriction: 0.12
+  windmillRpm: 0.18
+  windmillSpeedRef: 260
+  airstartSpeed: 150
+  airstartAltitude: 12000
   abSpoolTau: 1.5
   rpmRateLimit: 0.15
   n2SpoolUpTau: 2
@@ -3179,7 +3186,7 @@ MonoBehaviour:
   throttleLever: 0
   rpm1: 0
   rpm2: 0
-  startState: 0
+  state: 0
   t4: 0
   t4Boost: 0
   abLevel: 0
@@ -73604,6 +73611,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 961737dbefce2dc4bae6c60ccd14f541, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  toggleState: 1
   eventType: 2
   visualSwitch: {fileID: 4660900614890297735}
   pressTrigger: {fileID: 892361249658961527}
@@ -73766,6 +73774,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 961737dbefce2dc4bae6c60ccd14f541, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  toggleState: 1
   eventType: 3
   visualSwitch: {fileID: 7827894554038311084}
   pressTrigger: {fileID: 970765575829352253}
@@ -74062,6 +74071,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 961737dbefce2dc4bae6c60ccd14f541, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  toggleState: 1
   eventType: 0
   visualSwitch: {fileID: 6881609184501629339}
   pressTrigger: {fileID: 3332263719012045583}
@@ -74086,6 +74096,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 961737dbefce2dc4bae6c60ccd14f541, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  toggleState: 1
   eventType: 4
   visualSwitch: {fileID: 6749748149766500857}
   pressTrigger: {fileID: 2800700604202354625}
