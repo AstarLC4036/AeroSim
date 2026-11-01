@@ -7273,7 +7273,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.1
-  far clip plane: 100000
+  far clip plane: 600000
   field of view: 60
   orthographic: 0
   orthographic size: 5
@@ -7410,7 +7410,7 @@ MonoBehaviour:
     followRotation: 0
     view: 0
   target: {fileID: 1839995248}
-  defaultFov: 60
+  defaultFov: 75
   focusFov: 15
   isFocusing: 0
   directlyRotate: 0
@@ -67395,7 +67395,7 @@ PrefabInstance:
         type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 2086e2d8e324dd448a061a713204eeb5, type: 2}
+      objectReference: {fileID: 2100000, guid: 80f766fb2409f184c9f1206556c8646a, type: 2}
     - target: {fileID: 3373248549458947987, guid: 4221c1db7874d52459bacdbba637d19a,
         type: 3}
       propertyPath: m_IsActive
@@ -68141,7 +68141,7 @@ PrefabInstance:
         type: 3}
       propertyPath: 'm_Materials.Array.data[2]'
       value: 
-      objectReference: {fileID: 2100000, guid: 880ce8169227a4c468deb508664d74fd, type: 2}
+      objectReference: {fileID: 2100000, guid: 2086e2d8e324dd448a061a713204eeb5, type: 2}
     - target: {fileID: 8088659134095530072, guid: 4221c1db7874d52459bacdbba637d19a,
         type: 3}
       propertyPath: 'm_Materials.Array.data[3]'

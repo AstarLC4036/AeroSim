@@ -17,7 +17,7 @@ namespace AeroSim.Render
         public override void Create()
         {
             passInfared = new IREffectPass(RenderPassEvent.BeforeRenderingPostProcessing);
-            passAtmosphere = new AtmosphereScatteringPass(RenderPassEvent.AfterRenderingTransparents);
+            passAtmosphere = new AtmosphereScatteringPass(RenderPassEvent.BeforeRenderingTransparents);
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
