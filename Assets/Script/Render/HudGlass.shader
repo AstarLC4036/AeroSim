@@ -15,6 +15,11 @@ Shader "AeroSim/HUD Glass"
         _FresnelPower ("Fresnel Power", Range(0.5, 8)) = 3
         _FresnelStrength ("Fresnel Strength", Range(0, 2)) = 0.6
 
+        // Reflection probe / skybox reflection. Smoothness 1 is a mirror, 0 is fully diffuse.
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.85
+        _ReflectionStrength ("Reflection Strength", Range(0, 8)) = 1
+        _ReflectionBase ("Reflection At Face On", Range(0, 1)) = 0.15
+
         // Stencil state, driven as plain numbers so nothing in the inspector can break the parser.
         _StencilRef ("Stencil Ref", Range(0, 255)) = 1
         _StencilReadMask ("Stencil Read Mask", Range(0, 255)) = 255
@@ -58,12 +63,22 @@ Shader "AeroSim/HUD Glass"
             #pragma target 3.0
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            // LerpWhiteTo comes from the core CommonMaterial.hlsl, and the lighting chain below uses it
+            // without defining it. Include it first, the same way the terrain shaders do.
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
+            // Lighting.hlsl brings GlobalIllumination.hlsl together with the BRDFData / SurfaceData it needs,
+            // so GlossyEnvironmentReflection is usable. Including GlobalIllumination.hlsl on its own fails
+            // with "unrecognized identifier 'BRDFData'".
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Color;
                 float  _Intensity;
                 float  _FresnelPower;
                 float  _FresnelStrength;
+                float  _Smoothness;
+                float  _ReflectionStrength;
+                float  _ReflectionBase;
                 float  _StencilRef;
                 float  _StencilReadMask;
                 float  _StencilComp;
@@ -106,6 +121,15 @@ Shader "AeroSim/HUD Glass"
 
                 float3 color = _Color.rgb * _Intensity * boost;
                 float alpha = saturate(_Color.a * boost);
+
+                // Reflection probe / skybox, Fresnel weighted like a real glass surface: strong at grazing
+                // angles, almost nothing face on.
+                float3 reflectVector = reflect(-viewDir, normalWS);
+                float roughness = 1.0 - saturate(_Smoothness);
+                float3 env = GlossyEnvironmentReflection(reflectVector, input.positionWS, roughness, 1.0);
+                // Fresnel alone leaves a face on pane with no reflection at all, which is exactly how the
+                // pilot looks through it; the base term guarantees some reflection at every angle.
+                color += env * saturate(fresnel + _ReflectionBase) * _ReflectionStrength;
 
                 return half4(color, alpha);
             }

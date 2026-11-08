@@ -78,12 +78,6 @@ namespace AeroSim.UI
         public RectTransform msaEadarHorizon;
         public RectTransform msaRadarVertical;
 
-        [Header("AESA Radar")]
-        public RectTransform aesaRadarLT;
-        public RectTransform aesaRadarLB;
-        public RectTransform aesaRadarRT;
-        public RectTransform aesaRadarRB;
-
         [Header("HUD Config")]
         public float veloPointerSize = 8;
         public float aimDirPointerSize = 8;
@@ -238,33 +232,18 @@ namespace AeroSim.UI
         {
             msaEadarHorizon.gameObject.SetActive(false);
             msaRadarVertical.gameObject.SetActive(false);
-
-            aesaRadarLB.gameObject.SetActive(false);
-            aesaRadarLT.gameObject.SetActive(false);
-            aesaRadarRB.gameObject.SetActive(false);
-            aesaRadarRT.gameObject.SetActive(false);
         }
 
         public void SetMsaHud()
         {
             msaEadarHorizon.gameObject.SetActive(true);
             msaRadarVertical.gameObject.SetActive(true);
-
-            aesaRadarLB.gameObject.SetActive(false);
-            aesaRadarLT.gameObject.SetActive(false);
-            aesaRadarRB.gameObject.SetActive(false);
-            aesaRadarRT.gameObject.SetActive(false);
         }
 
         public void SetAesaHud()
         {
             msaEadarHorizon.gameObject.SetActive(false);
             msaRadarVertical.gameObject.SetActive(false);
-
-            aesaRadarLB.gameObject.SetActive(true);
-            aesaRadarLT.gameObject.SetActive(true);
-            aesaRadarRB.gameObject.SetActive(true);
-            aesaRadarRT.gameObject.SetActive(true);
         }
 
         // Update is called once per frame
@@ -287,66 +266,10 @@ namespace AeroSim.UI
 
                 hudParent.localRotation = Quaternion.Euler(0, 0, -rollAngle);
             }
-            else if (aesaRadar != null)
-            {
-                float positionX = MathUtility.TransformAngle(aesaRadar.currentScanAngleX, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                float positionY = MathUtility.TransformAngle(aesaRadar.currentScanAngleY, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                if (radar.radarMode == RadarMode.HMD && radar.radarCarrier == RadarCarrier.Aircraft)
-                {
-                    Vector3 localDir = radar.hmdPointer.forward;
-                    Vector3 radarFwd = radar.transform.forward;
-                    float angleX = (Mathf.Atan2(localDir.x, localDir.z) - Mathf.Atan2(radarFwd.x, radarFwd.z)) * Mathf.Rad2Deg;
-                    float angleY = (Mathf.Asin(Mathf.Clamp(localDir.y, -1, 1)) - Mathf.Asin(Mathf.Clamp(radarFwd.y, -1, 1))) * Mathf.Rad2Deg;
-                    float w = MathUtility.TransformAngle(radar.currentScanAngleX, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                    float h = MathUtility.TransformAngle(radar.currentScanAngleY, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                    float posX1 = MathUtility.TransformAngle(angleX, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                    float posX2 = MathUtility.TransformAngle(angleX, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                    float posY1 = MathUtility.TransformAngle(angleY, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                    float posY2 = MathUtility.TransformAngle(angleY, Camera.main.fieldOfView, Camera.main.pixelHeight);
-                    //aesaPosX = positionX / Screen.width;
-                    //aesaPosY = positionY / Screen.height;
-                    aesaRadarRT.localPosition = new Vector3(posX2 + w, posY2 + h);
-                    aesaRadarRB.localPosition = new Vector3(posX2 + w, posY1 - h);
-                    aesaRadarLT.localPosition = new Vector3(posX1 - w, posY2 + h);
-                    aesaRadarLB.localPosition = new Vector3(posX1 - w, posY1 - h);
-
-                    hudParent.localRotation = Quaternion.Euler(0, 0, 0);
-                }
-                else
-                {
-                    //aesaPosX = positionX / Screen.width;
-                    //aesaPosY = positionY / Screen.height;
-                    aesaRadarRT.localPosition = new Vector3(positionX, positionY);
-                    aesaRadarRB.localPosition = new Vector3(positionX, -positionY);
-                    aesaRadarLT.localPosition = new Vector3(-positionX, positionY);
-                    aesaRadarLB.localPosition = new Vector3(-positionX, -positionY);
-
-                    hudParent.localRotation = Quaternion.Euler(0, 0, -rollAngle);
-                }
-            }
+           
             hudParent.position = radarPosDelta;
 
             UpdateHUDMesh(Time.deltaTime);
-
-            //pitchLadderBars.ForEach((Bar bar) => {
-            //    float rollAngle = currentAircraft.transform.eulerAngles.x;
-            //    float covertedAngle = MathUtility.CovertAngle(Mathf.DeltaAngle(currentAircraft.transform.eulerAngles.z, bar.angle));
-            //    float position = MathUtility.TransformAngle(covertedAngle, Camera.main.fieldOfView, Camera.main.pixelHeight);
-
-            //    if (position >= pitchLadderMinY && position <= pitchLadderMaxY)
-            //    {
-            //        if (!bar.UIObject.activeSelf)
-            //            bar.UIObject.SetActive(true);
-            //        RectTransform barTransform = bar.UIObject.GetComponent<RectTransform>();
-            //        barTransform.localPosition = new Vector3(0, position, 0);
-            //        pitchLadderUIParent.localRotation = Quaternion.Euler(0, 0, -rollAngle);
-            //    }
-            //    else
-            //    {
-            //        if (bar.UIObject.activeSelf)
-            //            bar.UIObject.SetActive(false);
-            //    }
-            //});
         }
 
         //private void LateUpdate()

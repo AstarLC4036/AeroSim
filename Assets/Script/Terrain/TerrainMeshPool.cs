@@ -30,6 +30,7 @@ namespace AeroSim.Terrain
             newObj.transform.parent = meshParent;
             MeshFilter filter = newObj.AddComponent<MeshFilter>();
             MeshRenderer renderer = newObj.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.sharedMaterial = terrainMat;
             return filter;
         }

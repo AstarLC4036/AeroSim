@@ -13,6 +13,9 @@ namespace AeroSim.Utils
             {
                 foreach (ParticleSystem particle in registedParticles)
                 {
+                    if (particle == null) continue;
+                    if (!particle.gameObject.scene.IsValid()) continue;
+
                     ParticleSystem.MainModule mainModule = particle.main;
                     mainModule.simulationSpace = ParticleSystemSimulationSpace.Custom;
                     mainModule.customSimulationSpace = FloatingOrigin.Instance.particleRoot;
