@@ -12,7 +12,7 @@ namespace AeroSim.AircraftModules.WeaponStation
             Right
         }
 
-        public List<AircraftStore> stores = new List<AircraftStore>();
+        public AircraftStore store;
         public HardpointPosition pos = HardpointPosition.Center;
         public int order = 0;
 
@@ -22,5 +22,13 @@ namespace AeroSim.AircraftModules.WeaponStation
         {
             GameObject.Destroy(connector);
         }
+
+        #if UNITY_EDITOR
+        public void OnDrawGizmosSelected()
+        {
+            Gizmos.color = Color.green;
+            Gizmos.DrawSphere(transform.position, 0.1f);
+        }
+        #endif
     }
 }
