@@ -11,6 +11,7 @@ namespace AeroSim.InputSystem
         public static KeyCode changeView = KeyCode.V;
         public static KeyCode mslView = KeyCode.U;
         public static KeyCode toggleGear = KeyCode.G;
+        public static KeyCode toggleSMS = KeyCode.CapsLock;
 
         public static KeyCode fireMain = KeyCode.Space;
         public static KeyCode shutdownSeeker = KeyCode.B;

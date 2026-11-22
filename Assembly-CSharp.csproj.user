@@ -11,5 +11,11 @@
     <Compile Update="Assets\Script\AircraftModules\WeaponStation\Pylon.cs">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Update="Assets\Script\UI\StoresManagementSysItem.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Update="Assets\Script\UI\StoresManagementSysUI.cs">
+      <SubType>Code</SubType>
+    </Compile>
   </ItemGroup>
 </Project>

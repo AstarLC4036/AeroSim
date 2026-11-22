@@ -6,6 +6,7 @@ using AeroSim.AircraftModules;
 using AeroSim.UI;
 using AeroSim.Cockpit;
 using AeroSim.AircraftModules.Power;
+using AeroSim.AircraftModules.WeaponStation;
 
 namespace AeroSim.AeroPhysics
 {
@@ -58,7 +59,7 @@ namespace AeroSim.AeroPhysics
         private Vector3 actualInput;
 
         [Header("Modules")]
-        public AircraftModule[] modules; // TODO
+        public List<AircraftModule> modules; // TODO
         public CockpitInteractionHandler cockpitInteracion;
         public ElectricalModule electrical;
         public EngineModule engine;
@@ -73,6 +74,7 @@ namespace AeroSim.AeroPhysics
         public MFDModule mfdDisplay;
         public ModuleMovement movement;
         public CountermeasureModule countermeasure;
+        public StoresManagementSystem storesManagement;
 
         // public fields
         public float AOA => angleOfAttack;
@@ -83,8 +85,10 @@ namespace AeroSim.AeroPhysics
         // private fields
         private Rigidbody rb;
         private Vector3 localCenterOfMass;
+        private bool isModulesInited = false;
 
         public Rigidbody Rb => rb;
+        public bool IsModulesInited => isModulesInited;
 
         public void Awake()
         {
@@ -94,14 +98,7 @@ namespace AeroSim.AeroPhysics
 
         public void Start()
         {
-            //Register all aero surfaces
-            //surfaces = GetComponentsInChildren<AeroSurface>(false);
-            foreach (AeroSurface surface in surfaces)
-            {
-                surface.parent = transform;
-            }
-
-            rb = GetComponent<Rigidbody>();
+            InitPhysics();
 
             SetInitState();
             InitModules();
@@ -127,10 +124,23 @@ namespace AeroSim.AeroPhysics
             UpdateInput(Time.fixedDeltaTime);
         }
 
+        void InitPhysics()
+        {
+            //Register all aero surfaces
+            //surfaces = GetComponentsInChildren<AeroSurface>(false);
+            foreach (AeroSurface surface in surfaces)
+            {
+                surface.parent = transform;
+            }
+
+            rb = GetComponent<Rigidbody>();
+        }
+
         void InitModules()
         {
             // TODO: Use list to init modules
             cockpitInteracion?.Init(this);
+            storesManagement.Init(this);
             electrical?.Init(this);
             radar?.Init(this);
             datalink?.Init(this);
@@ -143,6 +153,8 @@ namespace AeroSim.AeroPhysics
             mfdDisplay?.Init(this);
             countermeasure?.Init(this);
             hud?.Init(this);
+
+            isModulesInited = true;
         }
 
         void MainAircraftInit()

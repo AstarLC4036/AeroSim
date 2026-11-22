@@ -10,6 +10,7 @@ namespace AeroSim.AircraftModules
         private static AircraftManager instance;
         public static AircraftManager Instance => instance;
 
+        public static Aircraft MainAircraft => Aircraft.main;
         public List<Aircraft> aircrafts = new List<Aircraft>();
         public static List<Aircraft> Aircrafts => Instance.aircrafts;
         public List<Missile> missles = new List<Missile>();

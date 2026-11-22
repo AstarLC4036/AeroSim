@@ -16,11 +16,10 @@ namespace AeroSim.AircraftModules.WeaponStation
         public HardpointPosition pos = HardpointPosition.Center;
         public int order = 0;
 
-        public Joint connector;
-
         public void Eject()
         {
-            GameObject.Destroy(connector);
+            store.Eject();
+            store = null;
         }
 
         #if UNITY_EDITOR

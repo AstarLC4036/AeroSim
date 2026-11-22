@@ -11246,8 +11246,9 @@ GameObject:
   - component: {fileID: 4715517386394031682}
   - component: {fileID: 8009321847862538011}
   - component: {fileID: 4402767179932921774}
-  - component: {fileID: 5338969918139218605}
+  - component: {fileID: 7315877606928536541}
   - component: {fileID: 33712565325503982}
+  - component: {fileID: 6764007354926063677}
   m_Layer: 0
   m_Name: PL-12
   m_TagString: Untagged
@@ -11336,7 +11337,6 @@ MonoBehaviour:
   - {fileID: 2022190119088768420}
   centerOfMass: {x: 0, y: 0, z: -0.1}
   target: {fileID: 0}
-  connetor: {fileID: 5338969918139218605}
   controllingInput: {x: 0, y: 0, z: 0}
   desiredDirection: {x: 0, y: 0, z: 0}
   accTime: 0.6
@@ -11403,7 +11403,7 @@ MonoBehaviour:
   debug: 0
   dirDebug: {x: 0, y: 0, z: 0}
   referenceSpeed: 400
---- !u!138 &5338969918139218605
+--- !u!138 &7315877606928536541
 FixedJoint:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -11442,6 +11442,21 @@ CapsuleCollider:
   m_Height: 4
   m_Direction: 2
   m_Center: {x: 0, y: 0, z: -0.05}
+--- !u!114 &6764007354926063677
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7531128965448476514}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9668bf39f65c92a449a2de20a1f3364e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  storeType: 4
+  attachPoint: {x: 0, y: 0.1, z: 0}
+  connector: {fileID: 7315877606928536541}
 --- !u!1 &7651054030439445809
 GameObject:
   m_ObjectHideFlags: 0

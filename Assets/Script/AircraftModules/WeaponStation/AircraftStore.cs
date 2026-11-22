@@ -18,7 +18,14 @@ namespace AeroSim.AircraftModules.WeaponStation
 
         public Vector3 attachPoint;
 
-        #if UNITY_EDITOR
+        public Joint connector;
+
+        public void Eject()
+        {
+            GameObject.Destroy(connector);
+        }
+
+#if UNITY_EDITOR
         public void OnDrawGizmosSelected()
         {
             Gizmos.color = Color.yellow;

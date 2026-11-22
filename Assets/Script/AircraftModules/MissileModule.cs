@@ -1,7 +1,9 @@
 ﻿using AeroSim.AeroPhysics;
+using AeroSim.AircraftModules.WeaponStation;
 using AeroSim.Cockpit;
 using AeroSim.General;
 using AeroSim.InputSystem;
+using AeroSim.UI;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -10,12 +12,14 @@ namespace AeroSim.AircraftModules
 {
     public class MissileModule : AircraftModule
     {
-        public List<Missile> leftMSLs = new List<Missile>();
-        public List<Missile> rightMSLs = new List<Missile>();
+        //public List<Missile> leftMSLs = new List<Missile>();
+        //public List<Missile> rightMSLs = new List<Missile>();
+        public Hardpoint currentHardpoint;
         public Missile currentMissle;
         public Missile launchedMissle;
         public Transform target = null;
 
+        private int currentMslIndex = 0;
         private bool currentSideFlag = false; //false => left; true => right
 
         // Use this for initialization
@@ -24,15 +28,41 @@ namespace AeroSim.AircraftModules
             
         }
 
+        private void OnApplicationQuit()
+        {
+            StoresManagementSysUI.Instance.onSelect -= OnSetMissle;
+        }
+
+        void OnSetMissle(Hardpoint hardpoint)
+        {
+            SetCurrentMsl(hardpoint);
+
+            if(parentAircraft.storesManagement.mslHardpointsLeft.Exists(x => x == hardpoint))
+            {
+                currentMslIndex = parentAircraft.storesManagement.mslHardpointsLeft.IndexOf(hardpoint);
+            }
+            else if(parentAircraft.storesManagement.mslHardpointsCenter.Exists(x => x == hardpoint))
+            {
+                currentMslIndex = parentAircraft.storesManagement.mslHardpointsCenter.IndexOf(hardpoint);
+            }
+            else if(parentAircraft.storesManagement.mslHardpointsRight.Exists(x => x == hardpoint))
+            {
+                currentMslIndex = parentAircraft.storesManagement.mslHardpointsRight.IndexOf(hardpoint);
+            }
+        }
+
         // Update is called once per frame
         void Update()
         {
+            // toggle seeker
             if (Input.GetKeyDown(Keybindings.fireMain) && parentAircraft.isControlling)
             {
                 if (currentMissle.lockState == Missile.MissileState.None)
                 {
                     if(ActiveSeeker())
                         VehicleLog.LogMsg($"{currentMissle.nameId} > 导引头启动");
+                    else if(currentMissle.type == Missile.MissileType.Active && target == null)
+                        VehicleLog.LogMsg($"{currentMissle.nameId} > 需要 雷达锁定/数据链引导");
                 }
                 else if (currentMissle.lockState == Missile.MissileState.Locked)
                     Fire();
@@ -46,6 +76,7 @@ namespace AeroSim.AircraftModules
                 }
             }
 
+            // missile view, this part should be contained in camera controllers.(TODO)
             if (Input.GetKeyDown(Keybindings.mslView) && parentAircraft.isControlling)
             {
                 if(CameraController.Instance.target != transform)
@@ -94,44 +125,78 @@ namespace AeroSim.AircraftModules
         {
             base.Init(parentAircraft);
 
-            foreach(Missile msl in leftMSLs)
+            currentMslIndex = parentAircraft.storesManagement.mslHardpointsLeft.Count - 1;
+            if(currentMslIndex < 0)
             {
-                msl.parentAircraft = parentAircraft;
+                Debug.LogWarning("No available hardpoint");
             }
-            foreach(Missile msl in rightMSLs)
-            {
-                msl.parentAircraft = parentAircraft;
-            }
+
+            // subscribe sms selec event
+            StoresManagementSysUI.Instance.onSelect += OnSetMissle;
+
+            //foreach(Missile msl in leftMSLs)
+            //{
+            //    msl.parentAircraft = parentAircraft;
+            //}
+            //foreach(Missile msl in rightMSLs)
+            //{
+            //    msl.parentAircraft = parentAircraft;
+            //}
 
             SwitchSide();
         }
 
         public void SwitchSide()
         {
+            Hardpoint p = null;
             if (currentSideFlag)
             {
-                if (rightMSLs.Count <= 0)
+                // search all available hardpoints
+                for (int i = 0; i < parentAircraft.storesManagement.mslHardpointsRight.Count; i++)
                 {
-                    currentMissle = null;
-                }
-                else
-                {
-                    currentMissle = rightMSLs[0];
-                    return;
-                }
-            }
+                    p = parentAircraft.storesManagement.mslHardpointsRight[currentMslIndex];
 
-            if (!currentSideFlag)
+                    if (p.store == null)
+                    {
+                        if (currentMslIndex > 0)
+                            currentMslIndex--;
+                    }
+                    else
+                        break;
+                }
+
+                SetCurrentMsl(p);
+            }
+            else
             {
-                if (leftMSLs.Count <= 0)
+                for (int i = 0; i < parentAircraft.storesManagement.mslHardpointsLeft.Count; i++)
                 {
-                    currentMissle = null;
+                    p = parentAircraft.storesManagement.mslHardpointsLeft[currentMslIndex];
+
+                    if (p.store == null)
+                    {
+                        if (currentMslIndex > 0)
+                            currentMslIndex--;
+                    }
+                    else
+                        break;
                 }
-                else
-                {
-                    currentMissle = leftMSLs[0];
-                    return;
-                }
+
+                SetCurrentMsl(p);
+            }
+        }
+
+        private void SetCurrentMsl(Hardpoint point)
+        {
+            currentHardpoint = point;
+            if (point != null)
+            {
+                currentMissle = currentHardpoint.store.GetComponent<Missile>();
+                currentMissle.parentAircraft = parentAircraft;
+            }
+            else
+            {
+                currentMissle = null;
             }
         }
 
@@ -147,6 +212,7 @@ namespace AeroSim.AircraftModules
                 currentMissle.ActiveSeeker();
                 currentMissle.SetTarget(target);
 
+                // setup datalink
                 if (currentMissle.hasDatalink && parentAircraft != null && parentAircraft.datalink != null)
                 {
                     parentAircraft.datalink.RegisterDatalink(currentMissle, target);
@@ -187,17 +253,10 @@ namespace AeroSim.AircraftModules
 
             if (currentMissle != null)
             {
+                currentHardpoint.Eject();
                 currentMissle.Ignite();
-                launchedMissle = currentMissle;
-                if (currentSideFlag)
-                {
-                    rightMSLs.Remove(currentMissle);
-                }
-                else
-                {
-                    leftMSLs.Remove(currentMissle);
-                }
 
+                launchedMissle = currentMissle;
                 currentSideFlag = !currentSideFlag;
                 SwitchSide();
             }

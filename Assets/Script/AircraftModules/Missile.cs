@@ -52,7 +52,6 @@ namespace AeroSim.AircraftModules
         public Vector3 centerOfMass;
 
         public Transform target;
-        public FixedJoint connetor;
 
         // guiding logic
         [SerializeField]
@@ -376,7 +375,6 @@ namespace AeroSim.AircraftModules
             AircraftManager.RegistMSL(this);
             isIgnited = true;
             flameEffect.Play();
-            GameObject.Destroy(connetor);
             //rb.isKinematic = true;
             rb.constraints = RigidbodyConstraints.FreezeRotationZ;
 
