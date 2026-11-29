@@ -15,10 +15,19 @@ namespace AeroSim.UI
         public TMP_Text contentLabel;
         public Button triggerButton;
         public GameObject selectIndicator;
+        public GameObject unavailableIndicator;
+
         public bool IsAvailable
         {
-            get { return triggerButton.interactable; }
-            set { triggerButton.interactable = value; }
+            get 
+            { 
+                return triggerButton.interactable;
+            }
+            set 
+            { 
+                triggerButton.interactable = value;
+                unavailableIndicator.SetActive(!value);
+            }
         }
 
         public void Init(StoresManagementSysUI parent, Hardpoint hardpoint)
