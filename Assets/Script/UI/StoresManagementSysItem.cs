@@ -4,6 +4,7 @@ using AeroSim.InputSystem;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace AeroSim.UI
 {
@@ -12,7 +13,13 @@ namespace AeroSim.UI
         public StoresManagementSysUI parent;
         public Hardpoint hardpoint;
         public TMP_Text contentLabel;
+        public Button triggerButton;
         public GameObject selectIndicator;
+        public bool IsAvailable
+        {
+            get { return triggerButton.interactable; }
+            set { triggerButton.interactable = value; }
+        }
 
         public void Init(StoresManagementSysUI parent, Hardpoint hardpoint)
         {
@@ -33,6 +40,14 @@ namespace AeroSim.UI
         {
             parent.onSelect(hardpoint);
             SetSelected(true);
+        }
+
+        public void UpdateStates()
+        {
+            if (hardpoint.store == null)
+                IsAvailable = false;
+            else
+                IsAvailable = true;
         }
     }
 }

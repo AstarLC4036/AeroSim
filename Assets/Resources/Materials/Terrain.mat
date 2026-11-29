@@ -36,6 +36,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: 432cd0aec75353549897f533556a1441, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _DetailMask:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -97,8 +101,11 @@ Material:
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
+    - _DetailFadeDistance: 250
+    - _DetailMapStrength: 0.2
     - _DetailNoiseScale: 0.004
     - _DetailNormalMapScale: 1
+    - _DetailScale: 0.01
     - _DetailStrength: 0.12
     - _DstBlend: 0
     - _DstBlendAlpha: 0
@@ -142,7 +149,7 @@ Material:
     - _RockColor: {r: 0.32, g: 0.3, b: 0.28, a: 1}
     - _SnowColor: {r: 0.92, g: 0.94, b: 0.98, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WorldOffset: {r: -0, g: 2000, b: 13000, a: 0}
+    - _WorldOffset: {r: -1000, g: 1000, b: 22000, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &8960213562842897235

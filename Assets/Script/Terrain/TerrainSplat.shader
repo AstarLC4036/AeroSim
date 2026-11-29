@@ -59,6 +59,14 @@ Shader "AeroSim/Terrain Splat"
         // ---- lighting ----
         _Ambient ("Ambient", Range(0, 1)) = 0.25
         _Specular ("Specular", Range(0, 1)) = 0.03
+
+        // ---- detail map ----
+        // Tiled in real world space, so no UVs are needed and the pattern does not slide when the floating
+        // origin moves. Assign a Gaia "_D" albedo texture; it is multiplied over the band colour.
+        _DetailMap ("Detail Albedo (repeat)", 2D) = "gray" {}
+        _DetailScale ("Detail Map Scale (1/m)", Float) = 0.5
+        _DetailMapStrength ("Detail Map Strength", Range(0, 1)) = 0.35
+        _DetailFadeDistance ("Detail Fade Distance (m)", Float) = 250
     }
 
     SubShader
@@ -101,7 +109,14 @@ Shader "AeroSim/Terrain Splat"
             float  _ColorVariation;
             float  _DetailNoiseScale;
             float  _DetailStrength;
+
+            float  _DetailScale;
+            float  _DetailMapStrength;
+            float  _DetailFadeDistance;
         CBUFFER_END
+
+        TEXTURE2D(_DetailMap);
+        SAMPLER(sampler_DetailMap);
 
         // Cheap world space value noise, used to keep the band edges from looking drawn with a ruler.
         float Hash21(float2 p)
@@ -231,6 +246,25 @@ Shader "AeroSim/Terrain Splat"
             {
                 float3 normalWS = normalize(input.normalWS);
                 float3 albedo = TerrainAlbedo(input.positionWS, normalWS);
+
+                // Detail albedo, tiled in real world space so it needs no UVs and stays put under the
+                // floating origin. Faded with distance: small tiles alias badly far away and would only
+                // add noise there anyway.
+                float3 detailWS = input.positionWS + _WorldOffset.xyz;
+                float detailFade = saturate(1.0 - distance(input.positionWS, _WorldSpaceCameraPos)
+                                                 / max(_DetailFadeDistance, 1.0));
+                if (detailFade > 0.0)
+                {
+                    // Two scales, so the repeat is much harder to spot than a single tiling.
+                    float3 detailA = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap,
+                                                      detailWS.xz * _DetailScale).rgb;
+                    float3 detailB = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap,
+                                                      detailWS.xz * _DetailScale * 3.7 + 0.37).rgb;
+                    float3 detail = (detailA + detailB) * 0.5;
+
+                    // Mid grey is neutral, so the 2x keeps the band colour and only adds surface variation.
+                    albedo *= lerp(1.0, detail * 2.0, _DetailMapStrength * detailFade);
+                }
 
                 Light mainLight = GetMainLight(input.shadowCoord);
 

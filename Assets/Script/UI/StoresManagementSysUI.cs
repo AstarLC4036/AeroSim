@@ -47,6 +47,25 @@ namespace AeroSim.UI
             Init();
         }
 
+        public void SetSelected(Hardpoint p)
+        {
+            ClearAllSelected();
+            StoresManagementSysItem item = items.Find(x => x.hardpoint == p);
+            if(item != null)
+            {
+                item.SetSelected(true);
+                onSelect(p);
+            }
+        }
+
+        void ClearAllSelected()
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                items[i].SetSelected(false);
+            }
+        }
+
         void Init()
         {
             onSelect += (p) => { ClearAllSelected(); VehicleLog.LogMsg($"当前选择武器: {p.store.gameObject.name}"); };
@@ -57,12 +76,8 @@ namespace AeroSim.UI
 
                 if (sms != null)
                 {
-                    for (int i = sms.mslHardpointsLeft.Count - 1; i >= 0; i--)
-                        CreateItem(sms.mslHardpointsLeft[i]);
-                    for (int i = 0; i < sms.mslHardpointsCenter.Count; i++)
-                        CreateItem(sms.mslHardpointsCenter[i]);
-                    for (int i = 0; i < sms.mslHardpointsRight.Count; i++)
-                        CreateItem(sms.mslHardpointsRight[i]);
+                    for (int i = 0; i < sms.mslHardpoints.Count; i++)
+                        CreateItem(sms.mslHardpoints[i]);
                 }
 
                 isInited = true;
@@ -78,11 +93,11 @@ namespace AeroSim.UI
             items.Add(itemComp);
         }
 
-        void ClearAllSelected()
+        public void UpdateItemStates()
         {
-            for (int i = 0; i < items.Count; i++)
+            for(int i = 0; i < items.Count; i++)
             {
-                items[i].SetSelected(false);
+                items[i].UpdateStates();
             }
         }
 

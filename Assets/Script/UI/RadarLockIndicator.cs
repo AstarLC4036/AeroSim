@@ -22,7 +22,7 @@ namespace AeroSim.UI
             uiTransform = GetComponent<RectTransform>();
         }
 
-        public void Update()
+        public void LateUpdate() // use late update to make sure it will be displayed in correct position
         {
             Vector3 posOnScreen = Camera.main.WorldToScreenPoint(targetWorldPos);
             if(posOnScreen.z > 0)

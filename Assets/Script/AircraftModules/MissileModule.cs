@@ -12,8 +12,6 @@ namespace AeroSim.AircraftModules
 {
     public class MissileModule : AircraftModule
     {
-        //public List<Missile> leftMSLs = new List<Missile>();
-        //public List<Missile> rightMSLs = new List<Missile>();
         public Hardpoint currentHardpoint;
         public Missile currentMissle;
         public Missile launchedMissle;
@@ -36,19 +34,6 @@ namespace AeroSim.AircraftModules
         void OnSetMissle(Hardpoint hardpoint)
         {
             SetCurrentMsl(hardpoint);
-
-            if(parentAircraft.storesManagement.mslHardpointsLeft.Exists(x => x == hardpoint))
-            {
-                currentMslIndex = parentAircraft.storesManagement.mslHardpointsLeft.IndexOf(hardpoint);
-            }
-            else if(parentAircraft.storesManagement.mslHardpointsCenter.Exists(x => x == hardpoint))
-            {
-                currentMslIndex = parentAircraft.storesManagement.mslHardpointsCenter.IndexOf(hardpoint);
-            }
-            else if(parentAircraft.storesManagement.mslHardpointsRight.Exists(x => x == hardpoint))
-            {
-                currentMslIndex = parentAircraft.storesManagement.mslHardpointsRight.IndexOf(hardpoint);
-            }
         }
 
         // Update is called once per frame
@@ -94,7 +79,7 @@ namespace AeroSim.AircraftModules
 
         private void FixedUpdate()
         {
-            //Update weapon state
+            // Update weapon state
             if (parentAircraft.isControlling)
             {
                 if (currentMissle != null)
@@ -125,23 +110,14 @@ namespace AeroSim.AircraftModules
         {
             base.Init(parentAircraft);
 
-            currentMslIndex = parentAircraft.storesManagement.mslHardpointsLeft.Count - 1;
+            currentMslIndex = parentAircraft.storesManagement.mslHardpoints.Count - 1;
             if(currentMslIndex < 0)
             {
                 Debug.LogWarning("No available hardpoint");
             }
 
-            // subscribe sms selec event
+            // subscribe sms select event
             StoresManagementSysUI.Instance.onSelect += OnSetMissle;
-
-            //foreach(Missile msl in leftMSLs)
-            //{
-            //    msl.parentAircraft = parentAircraft;
-            //}
-            //foreach(Missile msl in rightMSLs)
-            //{
-            //    msl.parentAircraft = parentAircraft;
-            //}
 
             SwitchSide();
         }
@@ -149,12 +125,14 @@ namespace AeroSim.AircraftModules
         public void SwitchSide()
         {
             Hardpoint p = null;
+            
+            // todo: switch to another side
             if (currentSideFlag)
             {
                 // search all available hardpoints
-                for (int i = 0; i < parentAircraft.storesManagement.mslHardpointsRight.Count; i++)
+                for (int i = 0; i < parentAircraft.storesManagement.mslHardpoints.Count; i++)
                 {
-                    p = parentAircraft.storesManagement.mslHardpointsRight[currentMslIndex];
+                    p = parentAircraft.storesManagement.mslHardpoints[currentMslIndex];
 
                     if (p.store == null)
                     {
@@ -165,25 +143,27 @@ namespace AeroSim.AircraftModules
                         break;
                 }
 
-                SetCurrentMsl(p);
+                if (p != null)
+                    // sync UI and component
+                    StoresManagementSysUI.Instance.SetSelected(p);
             }
-            else
-            {
-                for (int i = 0; i < parentAircraft.storesManagement.mslHardpointsLeft.Count; i++)
-                {
-                    p = parentAircraft.storesManagement.mslHardpointsLeft[currentMslIndex];
+            //else
+            //{
+            //    for (int i = 0; i < parentAircraft.storesManagement.mslHardpointsLeft.Count; i++)
+            //    {
+            //        p = parentAircraft.storesManagement.mslHardpointsLeft[currentMslIndex];
 
-                    if (p.store == null)
-                    {
-                        if (currentMslIndex > 0)
-                            currentMslIndex--;
-                    }
-                    else
-                        break;
-                }
+            //        if (p.store == null)
+            //        {
+            //            if (currentMslIndex > 0)
+            //                currentMslIndex--;
+            //        }
+            //        else
+            //            break;
+            //    }
 
-                SetCurrentMsl(p);
-            }
+            //    SetCurrentMsl(p);
+            //}
         }
 
         private void SetCurrentMsl(Hardpoint point)
@@ -248,17 +228,23 @@ namespace AeroSim.AircraftModules
         {
             if (currentMissle.lockState != Missile.MissileState.Locked)
             {
+                // shall we put shoot failure here?
                 return;
             }
 
             if (currentMissle != null)
             {
+                // update hardpoint
                 currentHardpoint.Eject();
                 currentMissle.Ignite();
 
+                // update track
                 launchedMissle = currentMissle;
                 currentSideFlag = !currentSideFlag;
                 SwitchSide();
+
+                // update UI
+                StoresManagementSysUI.Instance.UpdateItemStates();
             }
         }
     }
