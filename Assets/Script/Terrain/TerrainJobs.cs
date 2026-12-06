@@ -131,6 +131,70 @@ namespace AeroSim.Terrain
     }
 
     /// <summary>
+    /// Skirt for one chunk: a vertical wall hanging under the four edges, so neighbouring LOD levels cannot
+    /// show a crack. Normals are taken from the edge vertices, which keeps the lighting continuous across
+    /// the seam; the terrain shader also flips downward normals, as a second line of defence.
+    /// </summary>
+    [BurstCompile(FloatMode = FloatMode.Strict)]
+    public struct ChunkSkirtJob : IJob
+    {
+        [ReadOnly] public NativeArray<float> heights;      // (side + 2) squared, x fastest
+        public float spacing;
+        public int side;                                   // vertices per edge (res + 1)
+        public float depth;                                // how far the wall hangs down
+        public int vertexBase;                             // first skirt vertex in the arrays below
+        [WriteOnly] public NativeArray<Vector3> vertices;  // grid + skirt; only the skirt range is written
+        [WriteOnly] public NativeArray<Vector3> normals;
+
+        /// <summary>Vertices in one ring: the four edges of a side x side grid, corners counted once.</summary>
+        public static int Perimeter(int side) => (side - 1) * 4;
+
+        public void Execute()
+        {
+            int perimeter = Perimeter(side);
+            int apSide = side + 2;
+            int last = side - 1;
+
+            int p = 0;
+            // Bottom row, right column, top row backwards, left column backwards: one closed ring, so the
+            // quad (p, p + 1) always spans a real edge segment.
+            for (int pass = 0; pass < 4; pass++)
+            {
+                for (int k = 0; k < last; k++)
+                {
+                    int x = 0, z = 0;
+                    switch (pass)
+                    {
+                        case 0: x = k;    z = 0;    break;
+                        case 1: x = last; z = k;    break;
+                        case 2: x = last - k; z = last; break;
+                        default: x = 0;   z = last - k; break;
+                    }
+
+                    int centre = (z + 1) * apSide + x + 1;
+                    Vector3 top = new Vector3(x * spacing, heights[centre], z * spacing);
+                    Vector3 bottom = top - new Vector3(0f, depth, 0f);
+
+                    float dhdx = heights[centre + 1] - heights[centre - 1];
+                    float dhdz = heights[centre + apSide] - heights[centre - apSide];
+                    float nx = -dhdx;
+                    float ny = 2f * spacing;
+                    float nz = -dhdz;
+                    float inv = 1f / math.sqrt(nx * nx + ny * ny + nz * nz);
+                    Vector3 normal = new Vector3(nx * inv, ny * inv, nz * inv);
+
+                    vertices[vertexBase + p] = top;
+                    normals[vertexBase + p] = normal;
+                    vertices[vertexBase + perimeter + p] = bottom;
+                    normals[vertexBase + perimeter + p] = normal;
+
+                    p++;
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Local space bounds of a finished chunk. One thread, a fraction of a millisecond: cheap
     /// enough to avoid RecalculateBounds (and its temporaries) on the main thread.
     /// </summary>

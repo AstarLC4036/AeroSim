@@ -88,6 +88,9 @@ namespace AeroSim.Terrain
 
         // Reused between builds: a Mesh or a NativeArray created at runtime is never collected by
         // the garbage collector, so neither may be allocated per build.
+        /// <summary>How far the skirt hangs below a chunk edge, in vertex spacings.</summary>
+        private const float SkirtDepthInSpacings = 4f;
+
         private NativeArray<Vector3> vertices;
         private NativeArray<Vector3> normals;
         private int builtRes;
@@ -229,7 +232,9 @@ namespace AeroSim.Terrain
             if (hasPendingJob) CompleteBuild();
 
             int side = Res + 1;
-            int vertexCount = side * side;
+            int sideVerts = side * side;
+            int skirtCount = ChunkSkirtJob.Perimeter(side) * 2;
+            int vertexCount = sideVerts + skirtCount;
             int apSide = side + 2; // one vertex apron, so the normals need no extra sampling
 
             if (!vertices.IsCreated || builtRes != Res)
@@ -296,7 +301,20 @@ namespace AeroSim.Terrain
             // 64 items per batch: enough work per batch to hide the dispatch cost, small enough to
             // keep every worker busy.
             JobHandle job = heightJob.Schedule(apSide * apSide, 64);
-            job = meshJob.Schedule(vertexCount, 64, job);
+            job = meshJob.Schedule(sideVerts, 64, job);
+
+            // One serial pass for the skirt: only the perimeter, so a single thread is plenty.
+            var skirtJob = new ChunkSkirtJob
+            {
+                heights = heights,
+                spacing = Spacing,
+                side = side,
+                depth = Spacing * SkirtDepthInSpacings,
+                vertexBase = sideVerts,
+                vertices = vertices,
+                normals = normals,
+            };
+            job = skirtJob.Schedule(job);
             job = boundsJob.Schedule(job);
 
             handle = job;

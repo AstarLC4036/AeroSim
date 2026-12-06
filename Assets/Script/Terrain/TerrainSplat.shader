@@ -200,6 +200,9 @@ Shader "AeroSim/Terrain Splat"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
 
+            // The skirt is a vertical wall under each chunk edge, so both faces have to render.
+            Cull Off
+
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -306,7 +309,7 @@ Shader "AeroSim/Terrain Splat"
 
             ZWrite On
             ColorMask R
-            Cull Back
+            Cull Off
 
             HLSLPROGRAM
             #pragma target 2.0
@@ -327,7 +330,7 @@ Shader "AeroSim/Terrain Splat"
             Tags { "LightMode" = "DepthNormals" }
 
             ZWrite On
-            Cull Back
+            Cull Off
 
             HLSLPROGRAM
             #pragma target 2.0

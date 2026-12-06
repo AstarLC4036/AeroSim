@@ -8,7 +8,7 @@ using UnityEngine;
 namespace AeroSim.Terrain
 {
     // Mesh Generation based on Jobs/Burst system was written by LLM, simply checked.
-    // ÎÒ±£ÁôÁËÒ»Ğ©ÊÖĞ´£¬ÕâÑùÄã²ÅÖªµÀÄã¶ÁµÄÊÇÊ·É½¡£
+    // æˆ‘ä¿ç•™äº†ä¸€äº›æ‰‹å†™ï¼Œè¿™æ ·ä½ æ‰çŸ¥é“ä½ è¯»çš„æ˜¯å²å±±ã€‚
 
     public class TerrainGenerator : MonoBehaviour
     {
@@ -537,7 +537,10 @@ namespace AeroSim.Terrain
             if (indexBuffers.TryGetValue(res, out NativeArray<int> cached) && cached.IsCreated) return cached;
 
             int side = res + 1;
-            var indices = new NativeArray<int>(6 * res * res, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            // Chunk grid plus one skirt ring pair; the skirt hides the cracks between different LOD levels.
+            int skirtPerimeter = ChunkSkirtJob.Perimeter(side);
+            var indices = new NativeArray<int>(6 * res * res + 6 * skirtPerimeter,
+                                               Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
 
             int t = 0;
             for (int z = 0; z < res; z++)
@@ -553,6 +556,26 @@ namespace AeroSim.Terrain
                     indices[t++] = i + side;       // (x,   z+1)
                     indices[t++] = i + side + 1;   // (x+1, z+1)
                 }
+            }
+
+            // skirt to avoid cracks between LOD levels. Winding does not matter because the terrain shader
+            // renders both faces, so every wall stays visible from either side.
+            int skirtBase = side * side;
+            for (int p = 0; p < skirtPerimeter; p++)
+            {
+                int next = (p + 1) % skirtPerimeter;
+                int topA = skirtBase + p;
+                int topB = skirtBase + next;
+                int botA = skirtBase + skirtPerimeter + p;
+                int botB = skirtBase + skirtPerimeter + next;
+
+                indices[t++] = topA;
+                indices[t++] = botA;
+                indices[t++] = topB;
+
+                indices[t++] = topB;
+                indices[t++] = botA;
+                indices[t++] = botB;
             }
 
             indexBuffers[res] = indices;
