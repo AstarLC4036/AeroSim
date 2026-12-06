@@ -57,6 +57,17 @@ namespace AeroSim.Utils
             //worldVisualEffects.AddRange(allVE);
 
             onOriginChange += ShiftOrigin;
+
+            // reset shaders
+            if (skyboxMaterial != null)
+            {
+                skyboxMaterial.SetFloat("_DeltaHeight", -origin.y / 1000);
+
+            }
+            if (terrainMaterial != null)
+            {
+                terrainMaterial.SetVector("_WorldOffset", -origin);
+            }
         }
 
         // Update is called once per frame

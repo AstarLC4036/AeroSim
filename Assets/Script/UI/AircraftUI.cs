@@ -68,7 +68,7 @@ namespace AeroSim.UI
             int n1Percent = Mathf.RoundToInt(aircraft.engine.N1Percent);
             float ias = aircraftRB.velocity.magnitude * Mathf.Sqrt(AtmosphereEnv.Density(altitude) / 1.225f);
             string abTag = aircraft.engine.IsAfterburner ? " <size=16><color=red>[加力]</color></size>" : string.Empty;
-            throttleText.text = $"{aircraft.engine.DetentName} {leverPercent} <size=16>% · N1 {n1Percent}%</size>{abTag}";
+            throttleText.text = $"{leverPercent}% <size=16>(N1 {n1Percent}%)</size>{abTag}";
             altText.text = $"{((int)(altitude * 100)) / 100} <size=16>m</size>";
             tasText.text = $"{((int)(aircraftRB.velocity.magnitude / 1000 * 3600 * 100)) / 100} <size=16>km/h</size>";
             iasText.text = $"{((int)(ias / 1000 * 3600 * 100)) / 100} <size=16>km/h</size>";

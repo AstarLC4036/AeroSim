@@ -13,7 +13,7 @@ namespace AeroSim.Cockpit
         private bool interacting = false;
         private CockpitInteractable interacionTarget;
 
-        public void Update()
+        public void LateUpdate() // use "LateUpdate" to make sure the camera has moved to the right position before raycasting
         {
             if (Input.GetMouseButtonDown(0))
             {

@@ -245,6 +245,13 @@ Shader "AeroSim/Terrain Splat"
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 normalWS = normalize(input.normalWS);
+
+                // A skirt hangs under a chunk edge as a vertical wall. Shaded as a rock face it reads as a
+                // grey curtain, so flip a downward normal back to up: the skirt then gets the same colour
+                // and the same light as the ground it belongs to, and the LOD seam disappears.
+                if (normalWS.y < 0.0)
+                    normalWS = -normalWS;
+
                 float3 albedo = TerrainAlbedo(input.positionWS, normalWS);
 
                 // Detail albedo, tiled in real world space so it needs no UVs and stays put under the
