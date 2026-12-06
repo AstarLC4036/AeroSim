@@ -7,6 +7,7 @@ using AeroSim.UI;
 using AeroSim.Cockpit;
 using AeroSim.AircraftModules.Power;
 using AeroSim.AircraftModules.WeaponStation;
+using Assets.Script.Radar;
 
 namespace AeroSim.AeroPhysics
 {

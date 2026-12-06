@@ -1,16 +1,23 @@
 ﻿using AeroSim.AeroPhysics;
+using AeroSim.AircraftModules;
 using AeroSim.UI;
-using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using UnityEngine;
 
-namespace AeroSim.AircraftModules
+namespace Assets.Script.Radar
 {
     public class AESARadar : RadarModule
     {
+        [Header("AESA Config")]
+        [Tooltip("Dwell time in ms")]
+        public float dwellTime = 1f;
+
+        public int VerticalCellCount => Mathf.FloorToInt(currentScanAngleY * 2 / beamAngle);
+        public int HorizontalCellCount => Mathf.FloorToInt(currentScanAngleX * 2 / beamAngle);
+        public Vector2Int CellIndex => scanIndex;
+        public Vector2 CellNormalizedPosition => new Vector2(scanIndex.x / (float)HorizontalCellCount, scanIndex.y / (float)VerticalCellCount);
+        private Vector2Int scanIndex = new Vector2Int(0,0);
+        private float dwellTimer = 0;
         private float transmissonDelay = 1;
         private float transmitTimer = 0;
 
@@ -47,9 +54,10 @@ namespace AeroSim.AircraftModules
             }
         }
 
-        public override void UpdateScan()
+        public override void UpdateScan(float dt)
         {
-            base.UpdateScan();
+            base.UpdateScan(dt);
+            /*
             if (!IsTracking)
             {
                 foreach (Aircraft aircraft in AircraftManager.Aircrafts)
@@ -58,6 +66,7 @@ namespace AeroSim.AircraftModules
                         continue;
 
                     Vector3 localPos;
+
                     if (radarMode == RadarMode.HMD && isControlling && radarCarrier == RadarCarrier.Aircraft)
                     {
                         localPos = hmdPointer.InverseTransformPoint(aircraft.transform.position);
@@ -103,6 +112,40 @@ namespace AeroSim.AircraftModules
                 }
                 isLocked = isLockedM;
             }
+            */
+
+            if(!IsTracking)
+            {
+                // z-pattern scan
+                if (dwellTimer * 1000 >= dwellTime) // after dwell completed, do the scan and move to next cell
+                {
+                    int scanTimes = Mathf.FloorToInt(dwellTimer * 1000 / dwellTime);
+
+                    dwellTimer = 0;
+                    int nextScanX = scanIndex.x + scanTimes;
+                    if (nextScanX > HorizontalCellCount)
+                    {
+                        scanIndex.y++;
+                        nextScanX -= HorizontalCellCount;
+                        scanIndex.x = nextScanX;
+                    }
+                    else
+                    {
+                        scanIndex.x = nextScanX;
+                    }
+
+                    if(scanIndex.y > VerticalCellCount)
+                    {
+                        scanIndex.y -= VerticalCellCount;
+                    }
+
+                    CellScan();
+
+                    dwellTimer -= dwellTime * scanTimes / 1000;
+                }
+
+                dwellTimer += dt;
+            }
             else
             {
                 if (TargetDetect(lockedAircraft.transform.position))
@@ -115,6 +158,11 @@ namespace AeroSim.AircraftModules
                     scannedAircrafts.Remove(lockedAircraft);
                 }
             }
+        }
+
+        private void CellScan()
+        {
+
         }
 
         protected override void OnModeChanged(RadarMode mode)

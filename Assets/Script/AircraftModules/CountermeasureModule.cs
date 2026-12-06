@@ -4,7 +4,7 @@ using AeroSim.InputSystem;
 using System;
 using System.Collections;
 using UnityEngine;
-using static AeroSim.AircraftModules.RadarModule;
+using static Assets.Script.Radar.RadarModule;
 
 namespace AeroSim.AircraftModules
 {

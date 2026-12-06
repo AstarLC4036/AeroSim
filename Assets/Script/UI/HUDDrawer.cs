@@ -2,10 +2,11 @@
 using AeroSim.AircraftModules;
 using AeroSim.InputSystem;
 using AeroSim.Utils;
+using Assets.Script.Radar;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using static AeroSim.AircraftModules.RadarModule;
+using static Assets.Script.Radar.RadarModule;
 
 namespace AeroSim.UI
 {
@@ -19,6 +20,7 @@ namespace AeroSim.UI
                 Rect = 1,
             }
 
+            public Vector2 position;
             private Vector3 direction;
             private Color color;
             public Shape shape;
@@ -100,6 +102,7 @@ namespace AeroSim.UI
         private HUDMeshData radarRangeMesh;
         private HUDMeshData mslBoresightMesh;
         private HUDMeshData mslSeekerMesh;
+        private HUDMeshData radarBeamIndicatorMesh;
         private Mesh quad;
         private Material hudMat;
 
@@ -161,6 +164,7 @@ namespace AeroSim.UI
             msaRadar = null;
             aesaRadar = null;
 
+            // init radar range mesh
             if (radar.radarType == RadarModule.RadarType.MSA)
             {
                 msaRadar = (MSARadar)radar;
@@ -171,7 +175,7 @@ namespace AeroSim.UI
                 {
                     RemoveHUDMesh(radarRangeMesh);
                 }
-                radarRangeMesh = CreateHUDRect(radar.currentScanAngleX, radar.currentScanAngleY, Vector3.forward, Color.green);
+                radarRangeMesh = CreateHUDRect(radar.currentScanAngleX, radar.currentScanAngleY, 0.005f, Vector3.forward, Color.green);
             }
             else if (radar.radarType == RadarModule.RadarType.AESA)
             {
@@ -182,9 +186,13 @@ namespace AeroSim.UI
                 {
                     RemoveHUDMesh(radarRangeMesh);
                 }
-                radarRangeMesh = CreateHUDRect(radar.currentScanAngleX, radar.currentScanAngleY, Vector3.forward, Color.green);
+                radarRangeMesh = CreateHUDRect(radar.currentScanAngleX, radar.currentScanAngleY, 0.005f, Vector3.forward, Color.green);
             }
             radarRangeMesh.followAircraftRotation = true;
+
+            // init beam indicator mesh
+            radarBeamIndicatorMesh = CreateHUDRect(radar.beamAngle, radar.beamAngle, 0.06f, Vector3.forward, Color.green);
+            radarBeamIndicatorMesh.followAircraftRotation = true;
         }
 
         /// <summary>
@@ -209,11 +217,12 @@ namespace AeroSim.UI
         /// <param name="w">Width (Angle in degrees)</param>
         /// <param name="h">Height (Angle in degrees)</param>
         /// <returns>Referenced mesh data</returns>
-        public HUDMeshData CreateHUDRect(float w, float h, Vector3 direction, Color color)
+        public HUDMeshData CreateHUDRect(float w, float h, float thickness, Vector3 direction, Color color)
         {
             float width = Mathf.Tan(w * Mathf.Deg2Rad) * hudDistance;
             float height = Mathf.Tan(h * Mathf.Deg2Rad) * hudDistance;
             HUDMeshData data = new HUDMeshData(direction, HUDMeshData.Shape.Rect, color) { width = width, height = height };
+            data.mpb.SetFloat("_Thickness", thickness);
             hudMeshes.Add(data);
             return data;
         }
@@ -282,14 +291,29 @@ namespace AeroSim.UI
             if (radar.IsEnabled && (radar.radarMode == RadarMode.SRC || radar.radarMode == RadarMode.TWS))
             {
                 radarRangeMesh.Direction = radar.transform.forward;
+                radarBeamIndicatorMesh.Direction = radar.transform.forward;
+
+                if (aesaRadar != null)
+                {
+                    Vector2 normPos = aesaRadar.CellNormalizedPosition;
+                    float scaleParamX = aesaRadar.HorizontalCellCount / (aesaRadar.HorizontalCellCount + 1f);
+                    float scaleParamY = aesaRadar.VerticalCellCount / (aesaRadar.VerticalCellCount + 1f);
+                    radarBeamIndicatorMesh.position = new Vector2(
+                        -radarRangeMesh.width + normPos.x * radarRangeMesh.width * 2 * scaleParamX + radarBeamIndicatorMesh.width,
+                        radarRangeMesh.height - normPos.y * radarRangeMesh.height * 2 * scaleParamY - radarBeamIndicatorMesh.height
+                        );
+                }
+
                 if (!radarRangeMesh.isDisplaying)
                 {
                     radarRangeMesh.isDisplaying = true;
+                    radarBeamIndicatorMesh.isDisplaying = true;
                 }
             }
             else if (radarRangeMesh.isDisplaying)
             {
                 radarRangeMesh.isDisplaying = false;
+                radarBeamIndicatorMesh.isDisplaying = false;
             }
 
             if (enableMslBlink)
@@ -301,6 +325,7 @@ namespace AeroSim.UI
                     mslBoresightMesh.isDisplaying = !mslBoresightMesh.isDisplaying;
                 }
             }
+
 
 
             if (Aircraft.main.mslManager != null && Aircraft.main.mslManager.currentMissle != null && !Aircraft.main.mslManager.currentMissle.IsIgnited)
@@ -398,16 +423,21 @@ namespace AeroSim.UI
                 if (data.followAircraftRotation)
                 {
                     rot = Quaternion.LookRotation(position - pos, radar.transform.up);
+                    // apply local pos
+                    pos += data.position.x * radar.transform.right + data.position.y * radar.transform.up;
                 }
                 else
                 {
                     rot = Quaternion.LookRotation(position - pos);
+                    // apply local pos
+                    pos += new Vector3(data.position.x, data.position.y);
                 }
                 Vector3 scale;
                 if (data.shape == HUDMeshData.Shape.Rect)
                     scale = new Vector3(data.width * 2, data.height * 2, 1);
                 else
                     scale = new Vector3(data.radius * 2, data.radius * 2, 1);
+
                 Graphics.DrawMesh(quad, Matrix4x4.TRS(pos, rot, scale), hudMat, 0, cam, 0, data.mpb);
             }
         }

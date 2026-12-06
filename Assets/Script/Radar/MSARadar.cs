@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace AeroSim.AircraftModules
+namespace Assets.Script.Radar
 {
     public class MSARadar : RadarModule
     {
@@ -33,15 +33,9 @@ namespace AeroSim.AircraftModules
             yAngle = currentScanAngleY / 2;
         }
 
-        private void FixedUpdate()
+        public override void UpdateScan(float dt)
         {
-            if (isRadarActived)
-                UpdateScan();
-        }
-
-        public override void UpdateScan()
-        {
-            xAngle += scanDirX * scanSpeed * Time.fixedDeltaTime;
+            xAngle += scanDirX * scanSpeed * dt;
             if (xAngle >= currentScanAngleX && scanDirX == 1)
             {
                 xAngle = 2 * currentScanAngleX - xAngle;

@@ -7351,7 +7351,6 @@ MonoBehaviour:
   - {fileID: 1839995248}
   - {fileID: 969551426}
   particleRoot: {fileID: 969551426}
-  skyboxMaterial: {fileID: 2100000, guid: f25021cabdf6a8449968dffdbb980122, type: 2}
   terrainMaterial: {fileID: 2100000, guid: 690414bec25b9d844be9be20b5d501b5, type: 2}
 --- !u!1 &321064817
 GameObject:
@@ -35000,6 +34999,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c3698352eed1a94098429088f8f0c9c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  beamAngle: 2
   displayName: AAA
   maxScanAngleX: 30
   maxScanAngleY: 30
@@ -35049,6 +35049,7 @@ MonoBehaviour:
   isLockedTargetOutOfRange: 0
   unlockTimer: 0
   noPowerSupply: 0
+  dwellTime: 1
 --- !u!65 &1464248724
 BoxCollider:
   m_ObjectHideFlags: 0

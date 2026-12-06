@@ -1,6 +1,7 @@
 ﻿using AeroSim.AeroPhysics;
 using AeroSim.AircraftModules;
 using AeroSim.Utils;
+using Assets.Script.Radar;
 using System;
 using System.Collections.Generic;
 using TMPro;

@@ -1,4 +1,5 @@
 ﻿using AeroSim.AeroPhysics;
+using AeroSim.AircraftModules;
 using AeroSim.AircraftModules.Power;
 using AeroSim.InputSystem;
 using AeroSim.UI;
@@ -7,7 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace AeroSim.AircraftModules
+namespace Assets.Script.Radar
 {
     public class RadarModule : MonoBehaviour
     {
@@ -40,7 +41,10 @@ namespace AeroSim.AircraftModules
             Missle,
             Ground,
         }
+        [Header("Radar Performance")]
+        public float beamAngle = 2f;
 
+        // Old logic, will be replaced
         [Header("Radar Config")]
         public string displayName = "AI";
         public float maxScanAngleX = 60;
@@ -167,6 +171,7 @@ namespace AeroSim.AircraftModules
             if (noPowerSupply || (port != null && port.Powered))
             {
                 UpdateInput();
+                UpdateScan(Time.deltaTime); // fixed update is too slow for scan, so use update instead
             }
         }
 
@@ -174,7 +179,7 @@ namespace AeroSim.AircraftModules
         {
             if (noPowerSupply || (port != null && port.Powered))
             {
-                UpdateScan();
+                //UpdateScan();
                 UpdateTransmisson();
             }
 
@@ -190,7 +195,7 @@ namespace AeroSim.AircraftModules
             return true;
         }
 
-        public virtual void UpdateScan()
+        public virtual void UpdateScan(float dt)
         {
             if (radarMode == RadarMode.HMD && isControlling && radarCarrier == RadarCarrier.Aircraft)
             {
@@ -223,6 +228,12 @@ namespace AeroSim.AircraftModules
 
             // 5. 转回世界方向
             return transform.TransformDirection(clampedLocalDir);
+        }
+
+        public bool BeamDetect(Vector3 beamDirection, Vector3 localPosition)
+        {
+            float angle = Vector3.Angle(beamDirection, localPosition);
+            return angle <= beamAngle;
         }
 
         public void UpdateInput()
@@ -269,7 +280,7 @@ namespace AeroSim.AircraftModules
                     if (radarMode != RadarMode.HMD)
                     {
                         SetMode(RadarMode.HMD);
-                        UpdateScan();
+                        UpdateScan(Time.fixedDeltaTime);
                     }
                     else
                     {

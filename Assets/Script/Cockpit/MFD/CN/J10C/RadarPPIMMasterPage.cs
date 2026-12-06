@@ -2,6 +2,7 @@
 using AeroSim.AircraftModules;
 using AeroSim.UI;
 using AeroSim.Utils;
+using Assets.Script.Radar;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
