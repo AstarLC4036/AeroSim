@@ -28,8 +28,9 @@ namespace AeroSim.AeroPhysics
         public string aircraftName = "Aircraft";
         public string simpifiedName = "CFT";
         public Vector3 centerOfMass;
-        public bool isControlling = false;
+        public float radarRCS = 1;
         public StartState startState = StartState.ColdAndDark;
+        public bool isControlling = false;
 
         public float liftMultiply = 1;
         public float dragMultiply = 1;

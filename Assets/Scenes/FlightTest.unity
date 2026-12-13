@@ -35000,6 +35000,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   beamAngle: 2
+  gain: 1
+  thresholdSNR: 10
+  lostTrackTime: 5
   displayName: AAA
   maxScanAngleX: 30
   maxScanAngleY: 30
@@ -35022,7 +35025,7 @@ MonoBehaviour:
   radarProcessing: 1
   radarCarrier: 2
   hmdPointer: {fileID: 0}
-  scannedAircrafts: []
+  trackedTargets: []
   lockedAircraft: {fileID: 0}
   link:
     portId: 
@@ -35045,11 +35048,14 @@ MonoBehaviour:
     breakerClosed: 0
     demandPower: 0
     wireResistance: 0
+  idlePowerConsumption: 100
+  activeMaxPowerConsumption: 500
   isControlling: 0
   isLockedTargetOutOfRange: 0
   unlockTimer: 0
   noPowerSupply: 0
   dwellTime: 1
+  twsUpdateCycleTime: 0.1
 --- !u!65 &1464248724
 BoxCollider:
   m_ObjectHideFlags: 0

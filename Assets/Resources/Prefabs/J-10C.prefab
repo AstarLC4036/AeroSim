@@ -1224,8 +1224,9 @@ MonoBehaviour:
   aircraftName: J-10C
   simpifiedName: J10
   centerOfMass: {x: 0, y: 0.2, z: 0.5}
-  isControlling: 1
+  radarRCS: 1
   startState: 1
+  isControlling: 1
   liftMultiply: 1
   dragMultiply: 1
   torqueMultiply: 1
@@ -36793,6 +36794,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   beamAngle: 4
+  gain: 35
+  thresholdSNR: 10
+  lostTrackTime: 5
   displayName: RAD
   maxScanAngleX: 60
   maxScanAngleY: 60
@@ -36815,7 +36819,7 @@ MonoBehaviour:
   radarProcessing: 1
   radarCarrier: 0
   hmdPointer: {fileID: 4559274070370704921}
-  scannedAircrafts: []
+  trackedTargets: []
   lockedAircraft: {fileID: 0}
   link:
     portId: AVN-1
@@ -36838,11 +36842,14 @@ MonoBehaviour:
     breakerClosed: 0
     demandPower: 0
     wireResistance: 0
+  idlePowerConsumption: 100
+  activeMaxPowerConsumption: 500
   isControlling: 0
   isLockedTargetOutOfRange: 0
   unlockTimer: 0
   noPowerSupply: 0
   dwellTime: 3
+  twsUpdateCycleTime: 0.1
 --- !u!1 &5284852694584930276
 GameObject:
   m_ObjectHideFlags: 0

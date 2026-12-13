@@ -6,6 +6,7 @@ using AeroSim.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.VisualScripting;
 using UnityEngine;
 
 namespace Assets.Script.Radar
@@ -41,8 +42,60 @@ namespace Assets.Script.Radar
             Missle,
             Ground,
         }
+
+        [Serializable]
+        public class RadarTrackInfo
+        {
+            public MonoBehaviour relatedComponent;
+            public TrackType type = TrackType.Default;
+            public enum TrackType
+            {
+                Default,
+                Aircraft,
+                Missle
+            }
+
+            public Vector3 measuredPosition;
+            public Vector3 measuredVelocity;
+            public float updateDeadline;
+            public float lostTrackDeadline;
+
+            public RadarTrackInfo()
+            {
+
+            }
+
+            public RadarTrackInfo(MonoBehaviour relatedComponent, TrackType type)
+            {
+                this.relatedComponent = relatedComponent;
+                this.type = type;
+            }
+        }
+
         [Header("Radar Performance")]
         public float beamAngle = 2f;
+        public float gain = 1f;
+        public float WaveLength
+        {
+            get
+            {
+                switch(radarBand)
+                {
+                    case RadioBand.X:
+                        return 0.03f;
+                    case RadioBand.Ku:
+                        return 0.02f;
+                    case RadioBand.K:
+                        return 0.01f;
+                    default:
+                        return 0.03f;
+                }
+            }
+        }
+        private float linearGain;
+        public float LinearGain => linearGain;
+        public float thresholdSNR = 10f;
+        public float lostTrackTime = 5f;
 
         // Old logic, will be replaced
         [Header("Radar Config")]
@@ -79,6 +132,8 @@ namespace Assets.Script.Radar
         public bool IsTracking => radarMode == RadarMode.TRK || radarMode == RadarMode.STT; // track single target.
 
         [SerializeField]
+        protected List<RadarTrackInfo> trackedTargets = new List<RadarTrackInfo>();
+        public List<RadarTrackInfo> TrackedTargets => trackedTargets;
         protected List<Aircraft> scannedAircrafts = new List<Aircraft>();
         public List<Aircraft> ScannedAircrafts => scannedAircrafts;
         protected List<Missile> scannedMissles = new List<Missile>();
@@ -90,7 +145,11 @@ namespace Assets.Script.Radar
         [Header("Power")]
         public PowerLink link;
         public ElectricalModule.PowerPort port;
+        public float idlePowerConsumption = 100;
+        public float activeMaxPowerConsumption = 500;
+        protected float currentPowerConsumption;
 
+        // stats
         protected bool isLocked = false;
         public bool IsLocked => isLocked;
         public bool IsEnabled => port != null && port.Powered;
@@ -114,6 +173,16 @@ namespace Assets.Script.Radar
         {
             displayAngleX = currentScanAngleX = maxScanAngleX;
             displayAngleY = currentScanAngleY = maxScanAngleY;
+        }
+
+        void Start()
+        {
+            linearGain = Mathf.Pow(10, gain / 10);
+        }
+
+        private void OnValidate()
+        {
+            linearGain = Mathf.Pow(10, gain / 10);
         }
 
         public void Init(object carrier)
@@ -172,6 +241,7 @@ namespace Assets.Script.Radar
             {
                 UpdateInput();
                 UpdateScan(Time.deltaTime); // fixed update is too slow for scan, so use update instead
+                UpdateTrackInfo(Time.deltaTime); // this is releated to the scan, so use update instead
             }
         }
 
@@ -230,10 +300,22 @@ namespace Assets.Script.Radar
             return transform.TransformDirection(clampedLocalDir);
         }
 
+        public bool BeamDetect(Vector3 beamDirection, Vector3 localPosition, out float angle)
+        {
+            angle = Vector3.Angle(beamDirection, localPosition);
+            return angle <= beamAngle;
+        }
+
         public bool BeamDetect(Vector3 beamDirection, Vector3 localPosition)
         {
             float angle = Vector3.Angle(beamDirection, localPosition);
             return angle <= beamAngle;
+        }
+
+        public float RxPower(float distance, float rcs, float scanLossFactor)
+        {
+            float actualGain = linearGain * scanLossFactor;
+            return (currentPowerConsumption * actualGain * actualGain * WaveLength * WaveLength * rcs) / (Mathf.Pow(4 * Mathf.PI, 3) * Mathf.Pow(distance, 4)) * scanLossFactor * scanLossFactor * 1; // L = 1
         }
 
         public void UpdateInput()
@@ -336,6 +418,11 @@ namespace Assets.Script.Radar
                     SetMode(defaultModes[currentModeIndex]);
                 }
             }
+        }
+
+        protected virtual void UpdateTrackInfo(float dt)
+        {
+            // Default implementation does nothing. Derived classes can override this method to update tracking information.
         }
 
         public virtual void UpdateTransmisson()

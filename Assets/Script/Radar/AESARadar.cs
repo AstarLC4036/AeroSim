@@ -11,6 +11,7 @@ namespace Assets.Script.Radar
         [Header("AESA Config")]
         [Tooltip("Dwell time in ms")]
         public float dwellTime = 1f;
+        public float twsUpdateCycleTime = 0.1f;
 
         public int VerticalCellCount => Mathf.FloorToInt(currentScanAngleY * 2 / beamAngle);
         public int HorizontalCellCount => Mathf.FloorToInt(currentScanAngleX * 2 / beamAngle);
@@ -20,6 +21,8 @@ namespace Assets.Script.Radar
         private float dwellTimer = 0;
         private float transmissonDelay = 1;
         private float transmitTimer = 0;
+
+        public Queue<RadarTrackInfo> twsUpdateQueue = new Queue<RadarTrackInfo>();
 
         protected override void Awake()
         {
@@ -119,27 +122,46 @@ namespace Assets.Script.Radar
                 // z-pattern scan
                 if (dwellTimer * 1000 >= dwellTime) // after dwell completed, do the scan and move to next cell
                 {
-                    int scanTimes = Mathf.FloorToInt(dwellTimer * 1000 / dwellTime);
+                    int scanTimes = Mathf.CeilToInt(dwellTimer * 1000 / dwellTime);
+                    dwellTimer -= scanTimes * dwellTime / 1000; ;
 
-                    dwellTimer = 0;
-                    int nextScanX = scanIndex.x + scanTimes;
-                    if (nextScanX > HorizontalCellCount)
+                    for(int i = 0; i < scanTimes; i++)
                     {
-                        scanIndex.y++;
-                        nextScanX -= HorizontalCellCount;
-                        scanIndex.x = nextScanX;
-                    }
-                    else
-                    {
-                        scanIndex.x = nextScanX;
-                    }
+                        Vector3 beamDir;
+                        if (radarMode == RadarMode.TWS && twsUpdateQueue.TryDequeue(out RadarTrackInfo trackInfo))
+                        {
+                            trackInfo.updateDeadline = twsUpdateCycleTime;
+                            beamDir = transform.InverseTransformDirection(trackInfo.measuredPosition - transform.position).normalized; // transform to local space
+                            // TODO: clamp beamDir to scan angle
+                        }
+                        else
+                        {
+                            int nextScanX = scanIndex.x + scanTimes;
+                            if (nextScanX > HorizontalCellCount)
+                            {
+                                scanIndex.y++;
+                                nextScanX -= HorizontalCellCount;
+                                scanIndex.x = nextScanX;
+                            }
+                            else
+                            {
+                                scanIndex.x = nextScanX;
+                            }
 
-                    if(scanIndex.y > VerticalCellCount)
-                    {
-                        scanIndex.y -= VerticalCellCount;
-                    }
+                            if (scanIndex.y > VerticalCellCount)
+                            {
+                                scanIndex.y -= VerticalCellCount;
+                            }
 
-                    CellScan();
+                            beamDir = new Vector3(
+                                Mathf.Tan((-currentScanAngleX + 2 * currentScanAngleX * CellNormalizedPosition.x) * Mathf.Deg2Rad), 
+                                Mathf.Tan((currentScanAngleY - 2 * currentScanAngleY * CellNormalizedPosition.y) * Mathf.Deg2Rad),
+                                1);
+                        }
+                        Debug.Log(beamDir);
+                        // scan
+                        CellScan(beamDir);
+                    }
 
                     dwellTimer -= dwellTime * scanTimes / 1000;
                 }
@@ -160,9 +182,70 @@ namespace Assets.Script.Radar
             }
         }
 
-        private void CellScan()
+        protected override void UpdateTrackInfo(float dt)
         {
+            for (int i = trackedTargets.Count - 1; i >= 0; i--) // because we may remove items from the list, iterate backwards to avoid index issues
+            {
+                RadarTrackInfo trackInfo = trackedTargets[i];
 
+                // register TWS targets
+                trackInfo.updateDeadline -= dt;
+                if(trackInfo.updateDeadline <= 0)
+                {
+                    twsUpdateQueue.Enqueue(trackInfo);
+                    //trackInfo.updateDeadline = twsUpdateCycleTime; // reset this after tws scan
+                }
+
+                // remove lost tracks
+                trackInfo.lostTrackDeadline -= dt;
+                if(trackInfo.lostTrackDeadline <= 0)
+                {
+                    trackedTargets.Remove(trackInfo);
+                }
+            }
+        }
+
+        private void CellScan(Vector3 beamDir)
+        {
+            for(int i = 0; i < AircraftManager.Aircrafts.Count; i++)
+            {
+                Aircraft aircraft = AircraftManager.Aircrafts[i];
+                Vector3 localPos = transform.InverseTransformPoint(aircraft.transform.position);
+
+                float offBoresightAngle;
+                if(BeamDetect(beamDir, localPos, out offBoresightAngle))
+                {
+                    float dst = localPos.magnitude;
+                    float power = RxPower(dst, aircraft.radarRCS, Mathf.Cos(offBoresightAngle * Mathf.Deg2Rad));
+                    float snr = power / 1.0f; // TODO: dynamic noise power
+
+                    Debug.Log($"find target 1 {offBoresightAngle}");
+
+                    if(snr > thresholdSNR)
+                    {
+                        // TODO: Raycast detect
+                        RadarTrackInfo trackInfo = trackedTargets.Find(x => x.relatedComponent == aircraft);
+                        if (trackInfo == null)
+                        {
+                            RadarTrackInfo trkInfo = new RadarTrackInfo(aircraft, RadarTrackInfo.TrackType.Aircraft)
+                            {
+                                measuredPosition = aircraft.transform.position,
+                                measuredVelocity = aircraft.Velocity,
+                                updateDeadline = twsUpdateCycleTime,
+                                lostTrackDeadline = lostTrackTime
+                            };
+                            trackedTargets.Add(trkInfo);
+                        }
+                        else // scaned again, update the track info
+                        {
+                            trackInfo.measuredPosition = aircraft.transform.position;
+                            trackInfo.measuredVelocity = aircraft.Velocity;
+                            trackInfo.updateDeadline = twsUpdateCycleTime;
+                            trackInfo.lostTrackDeadline = lostTrackTime;
+                        }
+                    }
+                }
+            }
         }
 
         protected override void OnModeChanged(RadarMode mode)

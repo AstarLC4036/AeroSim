@@ -15,6 +15,7 @@ namespace AeroSim.AircraftModules
         C,
         X,
         Ku,
+        K,
         Ka
     }
 }
