@@ -315,7 +315,7 @@ namespace Assets.Script.Radar
         public float RxPower(float distance, float rcs, float scanLossFactor)
         {
             float actualGain = linearGain * scanLossFactor;
-            return (currentPowerConsumption * actualGain * actualGain * WaveLength * WaveLength * rcs) / (Mathf.Pow(4 * Mathf.PI, 3) * Mathf.Pow(distance, 4)) * scanLossFactor * scanLossFactor * 1; // L = 1
+            return (currentPowerConsumption * actualGain * actualGain * WaveLength * WaveLength * rcs) / (Mathf.Pow(4 * Mathf.PI, 3) * Mathf.Pow(distance, 4)) * 1; // L = 1
         }
 
         public void UpdateInput()
@@ -332,7 +332,7 @@ namespace Assets.Script.Radar
         {
             if (lockedAircraft != null)
             {
-                bool isTargetInRange = scannedAircrafts.Exists(x => x == lockedAircraft);
+                bool isTargetInRange = trackedTargets.Exists(x => x.relatedComponent == lockedAircraft);
                 if (isLockedTargetOutOfRange == isTargetInRange)
                 {
                     if(!isTargetInRange)
@@ -376,8 +376,12 @@ namespace Assets.Script.Radar
                 Aircraft target = null;
                 Vector3 cursorPos = FlightController.IsOperationMode ? Input.mousePosition : Camera.main.WorldToScreenPoint(Camera.main.transform.position + Camera.main.transform.forward * 10);
                 float dst = float.MaxValue;
-                foreach (var aircraft in scannedAircrafts)
+                foreach (var trkObject in trackedTargets)
                 {
+                    if (trkObject.type != RadarTrackInfo.TrackType.Aircraft)
+                        continue;
+                    Aircraft aircraft = (Aircraft)trkObject.relatedComponent;
+
                     Vector2 posOnScr = Camera.main.WorldToScreenPoint(aircraft.transform.position);
                     float dstToMouse = Vector3.Distance(posOnScr, cursorPos);
 
@@ -471,11 +475,13 @@ namespace Assets.Script.Radar
                 case RadarMode.TWS:
                     displayAngleX = currentScanAngleX = maxScanAngleX;
                     displayAngleY = currentScanAngleY = maxScanAngleY;
+                    currentPowerConsumption = activeMaxPowerConsumption;
                     ShowHUD();
                     break;
                 case RadarMode.SRC:
                     displayAngleX = currentScanAngleX = maxScanAngleX;
                     displayAngleY = currentScanAngleY = maxScanAngleY;
+                    currentPowerConsumption = activeMaxPowerConsumption;
                     ShowHUD();
                     onLock(null);
                     break;
@@ -484,6 +490,7 @@ namespace Assets.Script.Radar
                     currentScanAngleY = hmdScanAngleY;
                     displayAngleX = maxScanAngleX;
                     displayAngleY = maxScanAngleY;
+                    currentPowerConsumption = activeMaxPowerConsumption;
                     onLock(null);
                     break;
                 case RadarMode.ACM:
@@ -491,6 +498,7 @@ namespace Assets.Script.Radar
                     currentScanAngleY = acmScanAngleY;
                     displayAngleX = maxScanAngleX;
                     displayAngleY = maxScanAngleY;
+                    currentPowerConsumption = activeMaxPowerConsumption;
                     onLock(null);
                     break;
             }

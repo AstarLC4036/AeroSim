@@ -92,7 +92,7 @@ MonoBehaviour:
   Path: Assets/Audio/fmod/main/Build/Desktop/Master.bank
   Name: Master
   StudioPath: bank:/Master
-  lastModified: 639266723706951561
+  lastModified: 639266291706951561
   FileSizes: []
   Exists: 1
 --- !u!114 &-5437177343942480124
@@ -275,7 +275,7 @@ MonoBehaviour:
   Path: Assets/Audio/fmod/main/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639266723706961535
+  lastModified: 639266291706961535
   FileSizes:
   - Name: 
     Value: 1514
@@ -409,7 +409,7 @@ MonoBehaviour:
   Path: Assets/Audio/fmod/main/Build/Desktop/CombatUI.bank
   Name: CombatUI
   StudioPath: bank:/CombatUI
-  lastModified: 639266741055293468
+  lastModified: 639266309055293468
   FileSizes: []
   Exists: 1
 --- !u!114 &11400000
@@ -446,7 +446,7 @@ MonoBehaviour:
   StringsBanks:
   - {fileID: -4193965246906987305}
   cacheVersion: 131860
-  cacheTime: 639266741055293468
+  cacheTime: 639266309055293468
   SerializableEventsDict:
   - key: event:/engine
     index: 0
@@ -466,6 +466,8 @@ MonoBehaviour:
     index: 7
   - key: event:/cockpit-interaction/switch
     index: 8
+  - key: event:/cockpit-interaction/button
+    index: 9
 --- !u!114 &44477123413855831
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -563,7 +565,7 @@ MonoBehaviour:
   Path: Assets/Audio/fmod/main/Build/Desktop/Aircraft.bank
   Name: Aircraft
   StudioPath: bank:/Aircraft
-  lastModified: 639266723706906453
+  lastModified: 639266291706906453
   FileSizes: []
   Exists: 1
 --- !u!114 &2091702345481394317

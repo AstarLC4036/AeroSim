@@ -486,20 +486,25 @@ namespace AeroSim.UI
                 if (aesaRadar.lockedAircraft == null && lockIndicator.gameObject.activeSelf)
                     lockIndicator.gameObject.SetActive(false);
 
-                foreach (Aircraft aircraft in aesaRadar.ScannedAircrafts)
+                foreach (RadarTrackInfo trkObject in aesaRadar.TrackedTargets)
                 {
-                    Vector3 targetPosOnScreen = Camera.main.WorldToScreenPoint(aircraft.transform.position + Vector3.down * 3);
+                    // only display aircraft targets
+                    if (trkObject.type != RadarTrackInfo.TrackType.Aircraft)
+                        continue;
+                    Aircraft aircraft = (Aircraft)trkObject.relatedComponent;
+                    Vector3 trkObjPos = trkObject.measuredPosition;
+
+                    Vector3 targetPosOnScreen = Camera.main.WorldToScreenPoint(trkObjPos + Vector3.down * 3);
                     if (targetPosOnScreen.z >= 0)
                     {
                         if (aircraft != aesaRadar.lockedAircraft)
                         {
                             GUI.Label(new Rect(targetPosOnScreen.x - targetTextSize / 2, Screen.height - targetPosOnScreen.y - targetTextSize / 2, targetTextSize, targetTextSize),
-                                $"<size=24><color=green>{aircraft.aircraftName}</color></size>\n<size=16><color=green>{(int)(Vector3.Distance(Aircraft.main.transform.position, aircraft.transform.position) / 1000 * 10) / 10f} km</color></size>",
+                                $"<size=24><color=green>{aircraft.aircraftName}</color></size>\n<size=16><color=green>{(int)(Vector3.Distance(Aircraft.main.transform.position, trkObjPos) / 1000 * 10) / 10f} km</color></size>",
                                 targetLabelStyle);
                         }
                         else //locked aircraft
                         {
-                            //Vector3 targetVeloOnScreen = Camera.main.WorldToScreenPoint(aircraft.transform.position + Vector3.down * 3 + aircraft.Velocity.normalized);
                             Vector3 targetVelo = radar.transform.InverseTransformDirection(aircraft.Velocity);
                             Vector3 targetVeloNorm = new Vector3(targetVelo.x, 0, targetVelo.z).normalized;
 
@@ -508,70 +513,18 @@ namespace AeroSim.UI
 
                             if(lockIndicator != null)
                             {
+                                // setup lock indicator
                                 if (!lockIndicator.gameObject.activeSelf)
                                     lockIndicator.gameObject.SetActive(true);
 
                                 lockIndicator.UpdateState(
-                                    aircraft.transform.position,
-                                    (int)((aircraft.transform.position.y - radar.transform.position.y) / 100) / 10f,
+                                    trkObjPos,
+                                    (int)((trkObjPos.y - radar.transform.position.y) / 100) / 10f,
                                     (int)(relativeSpeed * 10) / 10f,
-                                    (int)(Vector3.Distance(Aircraft.main.transform.position, aircraft.transform.position) / 100) / 10f,
+                                    (int)(Vector3.Distance(Aircraft.main.transform.position, trkObjPos) / 100) / 10f,
                                     velocityVectorAngle
                                     );
                             }
-
-                            // old OpenGL method
-                            /*
-                            Vector3 targetPosScrPercent = new Vector3(targetPosOnScreen.x / Screen.width, targetPosOnScreen.y / Screen.height, targetPosOnScreen.z);
-                            float rectX = lockRectSize / Screen.width;
-                            float rectY = lockRectSize / Screen.height;
-
-                            GUI.Label(new Rect(targetPosOnScreen.x + lockTextSize / 2 + lockRectSize / 2, Screen.height - targetPosOnScreen.y, lockTextSize, lockRectSize),
-                                $"<size=16><color=green>{aircraft.aircraftName}</color></size>\n<size=16><color=green>{(int)(Vector3.Distance(Aircraft.main.transform.position, aircraft.transform.position) / 1000 * 10) / 10f} km</color></size>",
-                                lockLabelStyle);
-
-                            GL.PushMatrix();
-                            GL.LoadOrtho();
-                            lineMaterial.SetPass(0);
-
-                            // Radar lock cursor
-                            GL.Begin(GL.LINE_STRIP);
-                            GL.Color(Color.green);
-
-                            GL.Vertex3(targetPosScrPercent.x - rectX, targetPosScrPercent.y - rectY, 0);
-                            GL.Vertex3(targetPosScrPercent.x + rectX, targetPosScrPercent.y - rectY, 0);
-                            GL.Vertex3(targetPosScrPercent.x + rectX, targetPosScrPercent.y + rectY, 0);
-                            GL.Vertex3(targetPosScrPercent.x - rectX, targetPosScrPercent.y + rectY, 0);
-                            GL.Vertex3(targetPosScrPercent.x - rectX, targetPosScrPercent.y - rectY, 0);
-
-                            GL.End();
-
-                            // Radar velo drawer
-                            GL.Begin(GL.LINE_STRIP);
-                            GL.Color(Color.green);
-                            for (int angle = 0; angle <= 360; angle++)
-                            {
-                                GL.Vertex3(
-                                    targetPosScrPercent.x - (Mathf.Cos(angle * Mathf.Deg2Rad) * lockVectorCircleRadius) / Screen.width,
-                                    targetPosScrPercent.y - (lockRectSize + lockVectorCircleDy + Mathf.Sin(angle * Mathf.Deg2Rad) * lockVectorCircleRadius) / Screen.height,
-                                    0);
-                            }
-                            GL.End();
-
-                            GL.Begin(GL.LINES);
-                            GL.Color(Color.green);
-                            GL.Vertex3(
-                                targetPosScrPercent.x - (-targetVeloNorm.x * lockVectorCircleRadius) / Screen.width,
-                                targetPosScrPercent.y - (lockRectSize + lockVectorCircleDy - targetVeloNorm.y * lockVectorCircleRadius) / Screen.height,
-                            0);
-                            GL.Vertex3(
-                                targetPosScrPercent.x - (-targetVeloNorm.x * (lockVectorCircleRadius + lockVectorLength)) / Screen.width,
-                                targetPosScrPercent.y - (lockRectSize + lockVectorCircleDy - targetVeloNorm.y * (lockVectorCircleRadius + lockVectorLength)) / Screen.height,
-                                0);
-                            GL.End();
-
-                            GL.PopMatrix();
-                            */
                         }
                     }
                 }

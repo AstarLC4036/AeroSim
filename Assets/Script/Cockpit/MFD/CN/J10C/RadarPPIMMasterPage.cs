@@ -6,6 +6,7 @@ using Assets.Script.Radar;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static Assets.Script.Radar.RadarModule;
 
 namespace AeroSim.Cockpit.MFD.CN.J10C
 {
@@ -69,8 +70,12 @@ namespace AeroSim.Cockpit.MFD.CN.J10C
             drawer.DrawRectFillCenter(size.x / 2 + posDelta.x, size.y / 2 + 8 + posDelta.y, 14, 3, Color.white);
             drawer.DrawRectFillCenter(size.x / 2 + posDelta.x, size.y / 2 - 10 + posDelta.y, 8, 3, Color.white);
 
-            foreach(Aircraft aircraft in radar.ScannedAircrafts)
+            foreach(RadarModule.RadarTrackInfo trkObject in radar.TrackedTargets)
             {
+                if (trkObject.type != RadarTrackInfo.TrackType.Aircraft)
+                    continue;
+                Aircraft aircraft = (Aircraft)trkObject.relatedComponent;
+
                 Vector2Int pos = TransformPositionToPPI(aircraft.transform.position, size.x / 2, size.y / 2);
                 drawer.DrawRectFillCenter(pos.x + posDelta.x, pos.y + posDelta.y, 6, 6, Color.white);
             }

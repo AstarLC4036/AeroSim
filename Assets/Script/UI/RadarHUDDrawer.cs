@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static Assets.Script.Radar.RadarModule;
 
 namespace AeroSim.UI
 {
@@ -220,7 +221,7 @@ namespace AeroSim.UI
             // Different target draw mode
             if (!radar.IsTracking) // TWS, SRC etc mode
             {
-                if (radar.ScannedAircrafts.Count > 0) // Update cursor position and draw cursor
+                if (radar.TrackedTargets.Count > 0) // Update cursor position and draw cursor
                 {
                     //// If no target is selected, select the first one
                     //if (selectedAircraft == null && !radar.ScannedAircrafts.Exists(x => x == selectedAircraft))
@@ -231,8 +232,12 @@ namespace AeroSim.UI
                     Aircraft closetAc = null;
 
                     // Draw all scanned aircrafts
-                    foreach (Aircraft aircraft in radar.ScannedAircrafts)
+                    foreach (RadarModule.RadarTrackInfo trkObject in radar.TrackedTargets)
                     {
+                        if (trkObject.type != RadarTrackInfo.TrackType.Aircraft)
+                            continue;
+                        Aircraft aircraft = (Aircraft)trkObject.relatedComponent;
+
                         //int posX, posY;
                         var (posX, posY) = TransformWorldToRadar(aircraft.transform.position);
                         Vector2Int acPos = new Vector2Int(posX, posY);

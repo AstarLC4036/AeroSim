@@ -6,6 +6,7 @@ using Assets.Script.Radar;
 using System;
 using TMPro;
 using UnityEngine;
+using static Assets.Script.Radar.RadarModule;
 
 namespace AeroSim.Cockpit.MFD.CN.J10C
 {
@@ -143,9 +144,13 @@ namespace AeroSim.Cockpit.MFD.CN.J10C
 
             DrawCursor(areaOffset.x + cursorDisplayPosition.x * areaSize.x / RadarHUDDrawer.Instance.size.x, areaOffset.y + cursorDisplayPosition.y * areaSize.y / RadarHUDDrawer.Instance.size.y);
 
-            for (int i = 0; i < radar.ScannedAircrafts.Count; i++)
+            for (int i = 0; i < radar.TrackedTargets.Count; i++)
             {
-                Aircraft aircraft = radar.ScannedAircrafts[i];
+                RadarModule.RadarTrackInfo trkObject = radar.TrackedTargets[i];
+                if (trkObject.type != RadarTrackInfo.TrackType.Aircraft)
+                        continue;
+                Aircraft aircraft = (Aircraft)trkObject.relatedComponent;
+
                 var (posX, posY) = TransformWorldToRadar(aircraft.transform.position, areaSize);
                 Vector3 veloDir = data.aircraft.transform.InverseTransformDirection(aircraft.Velocity);
                 float dirAngle = Mathf.Atan2(veloDir.x, veloDir.z);

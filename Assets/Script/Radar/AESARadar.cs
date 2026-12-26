@@ -15,9 +15,10 @@ namespace Assets.Script.Radar
 
         public int VerticalCellCount => Mathf.FloorToInt(currentScanAngleY * 2 / beamAngle);
         public int HorizontalCellCount => Mathf.FloorToInt(currentScanAngleX * 2 / beamAngle);
-        public Vector2Int CellIndex => scanIndex;
-        public Vector2 CellNormalizedPosition => new Vector2(scanIndex.x / (float)HorizontalCellCount, scanIndex.y / (float)VerticalCellCount);
+        public Vector2Int CellIndex => currentCellIndex;
+        public Vector2 CellNormalizedPosition => new Vector2(currentCellIndex.x / (float)HorizontalCellCount, currentCellIndex.y / (float)VerticalCellCount);
         private Vector2Int scanIndex = new Vector2Int(0,0);
+        private Vector2Int currentCellIndex = new Vector2Int(0, 0);
         private float dwellTimer = 0;
         private float transmissonDelay = 1;
         private float transmitTimer = 0;
@@ -119,7 +120,7 @@ namespace Assets.Script.Radar
 
             if(!IsTracking)
             {
-                // z-pattern scan
+
                 if (dwellTimer * 1000 >= dwellTime) // after dwell completed, do the scan and move to next cell
                 {
                     int scanTimes = Mathf.CeilToInt(dwellTimer * 1000 / dwellTime);
@@ -128,13 +129,15 @@ namespace Assets.Script.Radar
                     for(int i = 0; i < scanTimes; i++)
                     {
                         Vector3 beamDir;
-                        if (radarMode == RadarMode.TWS && twsUpdateQueue.TryDequeue(out RadarTrackInfo trackInfo))
+                        if (radarMode == RadarMode.TWS && twsUpdateQueue.TryDequeue(out RadarTrackInfo trackInfo)) // tracked target update, use the measured position to calculate the beam direction
                         {
                             trackInfo.updateDeadline = twsUpdateCycleTime;
-                            beamDir = transform.InverseTransformDirection(trackInfo.measuredPosition - transform.position).normalized; // transform to local space
-                            // TODO: clamp beamDir to scan angle
+                            //beamDir = transform.InverseTransformDirection(trackInfo.measuredPosition - transform.position).normalized; // transform to local space
+                            //currentCellIndex = scanIndex;
+
+                            ClampTWSScanIndex(trackInfo, out beamDir, out currentCellIndex);
                         }
-                        else
+                        else // z-pattern scan
                         {
                             int nextScanX = scanIndex.x + scanTimes;
                             if (nextScanX > HorizontalCellCount)
@@ -157,8 +160,9 @@ namespace Assets.Script.Radar
                                 Mathf.Tan((-currentScanAngleX + 2 * currentScanAngleX * CellNormalizedPosition.x) * Mathf.Deg2Rad), 
                                 Mathf.Tan((currentScanAngleY - 2 * currentScanAngleY * CellNormalizedPosition.y) * Mathf.Deg2Rad),
                                 1);
+
+                            currentCellIndex = scanIndex;
                         }
-                        Debug.Log(beamDir);
                         // scan
                         CellScan(beamDir);
                     }
@@ -180,6 +184,40 @@ namespace Assets.Script.Radar
                     scannedAircrafts.Remove(lockedAircraft);
                 }
             }
+        }
+
+        void ClampTWSScanIndex(RadarTrackInfo trackInfo, out Vector3 beamDir, out Vector2Int cellIndex)
+        {
+            Vector3 localDir = transform.InverseTransformDirection(
+trackInfo.measuredPosition - transform.position).normalized;
+
+            // TODO: clamp beamDir to scan angle
+            float az = Mathf.Atan2(localDir.x, localDir.z) * Mathf.Rad2Deg;
+            float el = Mathf.Atan2(localDir.y, localDir.z) * Mathf.Rad2Deg;
+
+            float normX = (az + currentScanAngleX) / (2f * currentScanAngleX);
+            float normY = (currentScanAngleY - el) / (2f * currentScanAngleY);
+
+            normX = Mathf.Clamp01(normX);
+            normY = Mathf.Clamp01(normY);
+
+            int cellX = Mathf.Clamp(
+                Mathf.RoundToInt(normX * HorizontalCellCount),
+                0, HorizontalCellCount - 1);
+            int cellY = Mathf.Clamp(
+                Mathf.RoundToInt(normY * VerticalCellCount),
+                0, VerticalCellCount - 1);
+
+            cellIndex = new Vector2Int(cellX, cellY);
+
+            Vector2 cellNorm = CellNormalizedPosition;
+            float beamAz = -currentScanAngleX + 2f * currentScanAngleX * cellNorm.x;
+            float beamEl = currentScanAngleY - 2f * currentScanAngleY * cellNorm.y;
+
+            beamDir = new Vector3(
+                Mathf.Tan(beamAz * Mathf.Deg2Rad),
+                Mathf.Tan(beamEl * Mathf.Deg2Rad),
+                1f).normalized;
         }
 
         protected override void UpdateTrackInfo(float dt)
@@ -210,18 +248,22 @@ namespace Assets.Script.Radar
             for(int i = 0; i < AircraftManager.Aircrafts.Count; i++)
             {
                 Aircraft aircraft = AircraftManager.Aircrafts[i];
+
+                if(aircraft == parentAircraft)
+                    continue;
+
                 Vector3 localPos = transform.InverseTransformPoint(aircraft.transform.position);
 
-                float offBoresightAngle;
-                if(BeamDetect(beamDir, localPos, out offBoresightAngle))
+                if(BeamDetect(beamDir, localPos))
                 {
+                    float offBoresightAngle = Vector3.Angle(beamDir, Vector3.forward);
                     float dst = localPos.magnitude;
                     float power = RxPower(dst, aircraft.radarRCS, Mathf.Cos(offBoresightAngle * Mathf.Deg2Rad));
-                    float snr = power / 1.0f; // TODO: dynamic noise power
+                    float snr = power / 1e-14f; // TODO: dynamic noise power
 
-                    Debug.Log($"find target 1 {offBoresightAngle}");
+                    //Debug.Log($"find target 1 {offBoresightAngle} {dst} {power} {snr}");
 
-                    if(snr > thresholdSNR)
+                    if (snr > thresholdSNR)
                     {
                         // TODO: Raycast detect
                         RadarTrackInfo trackInfo = trackedTargets.Find(x => x.relatedComponent == aircraft);
