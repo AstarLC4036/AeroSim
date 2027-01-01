@@ -3,6 +3,7 @@ using AeroSim.AircraftModules;
 using AeroSim.AircraftModules.Power;
 using AeroSim.InputSystem;
 using AeroSim.UI;
+using AeroSim.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -177,7 +178,13 @@ namespace Assets.Script.Radar
 
         void Start()
         {
-            linearGain = Mathf.Pow(10, gain / 10);
+            OnValidate();
+            FloatingOrigin.onOriginChange += HandleFloatingOrigin;
+        }
+
+        void OnApplicationQuit()
+        {
+            FloatingOrigin.onOriginChange -= HandleFloatingOrigin;
         }
 
         private void OnValidate()
@@ -513,6 +520,14 @@ namespace Assets.Script.Radar
             else if (radarType == RadarType.AESA)
             {
                 HUDDrawer.Instance.SetAesaHud();
+            }
+        }
+
+        void HandleFloatingOrigin(Vector3 delta)
+        {
+            for(int i = 0; i < trackedTargets.Count; i++)
+            {
+                trackedTargets[i].measuredPosition += delta;
             }
         }
 

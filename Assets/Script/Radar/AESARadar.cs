@@ -225,6 +225,10 @@ trackInfo.measuredPosition - transform.position).normalized;
             for (int i = trackedTargets.Count - 1; i >= 0; i--) // because we may remove items from the list, iterate backwards to avoid index issues
             {
                 RadarTrackInfo trackInfo = trackedTargets[i];
+                if (trackInfo == null) continue;
+
+                // update position
+                trackInfo.measuredPosition += trackInfo.measuredVelocity * dt;
 
                 // register TWS targets
                 trackInfo.updateDeadline -= dt;
